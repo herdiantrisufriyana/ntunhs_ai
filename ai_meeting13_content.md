@@ -243,7 +243,7 @@ The minimum viable business case for hospital leadership requires:
 
 ## Take-home Message
 
-1. **AI strategy matters more than AI technology** — 80% of healthcare AI projects fail not because of technical limitations but because of organizational, workflow, and change management barriers
+1. **AI strategy matters more than AI technology** — 85% of healthcare AI projects fail not because of technical limitations but because of organizational, workflow, and change management barriers
 2. **Implementation requires a phased approach** — problem identification, solution assessment, pilot, scaling, and continuous improvement — skipping phases leads to failure
 3. **Cost-benefit analysis** must quantify both the investment and the return in terms hospital leaders understand — efficiency, quality, revenue, and cost avoidance
 4. **Building AI-ready organizations** requires data maturity, technical infrastructure, clinical engagement, and leadership support — assess readiness before selecting AI tools
