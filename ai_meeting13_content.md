@@ -27,10 +27,10 @@ Most healthcare AI projects fail to reach clinical deployment — not because of
 
 | Statistic | Source |
 |-----------|--------|
-| ~80% of healthcare AI projects never move past the pilot phase | Gartner, 2024 |
-| Only 5% of hospitals have deployed AI at scale (beyond one department) | HIMSS, 2025 |
-| The average time from AI pilot to full deployment is 3-5 years | McKinsey, 2024 |
-| 60% of failed AI projects cite "lack of organizational readiness" as the primary barrier | Deloitte, 2025 |
+| ~80% of healthcare AI projects never move past the pilot phase | [Gartner, 2024](https://www.forbes.com/councils/forbestechcouncil/2024/11/15/why-85-of-your-ai-models-may-fail/) |
+| Only 18% of healthcare organizations say they are ready to deploy AI in care delivery | [HIMSS, 2025](https://www.healthcareitnews.com/news/only-18-healthcare-organizations-ready-ai-himss-market-insights-study-reveals) |
+| 74% of healthcare organizations that launched AI pilots failed to scale within 18 months | [McKinsey, 2024](https://www.mckinsey.com/industries/healthcare/our-insights/generative-ai-in-healthcare-adoption-trends-and-whats-next) |
+| Healthcare CFOs face a wide readiness gap — only 49% feel equipped for AI decisions despite 73% being expected to lead them | [Deloitte, 2025](https://www.prnewswire.com/news-releases/healthcare-cfos-face-a-wide-readiness-gap-as-business-performance-and-ai-value-expectations-rise-deloitte-survey-finds-302848625.html) |
 
 **Why does this happen?**
 
@@ -205,17 +205,17 @@ The minimum viable business case for hospital leadership requires:
 
 ## Case Study: AI Implementation — What Went Right and Wrong
 
-**Case A — Success: Duke University Health System sepsis prediction (2019-2024):**
+**Case A — Success: [Duke University Health System sepsis prediction](https://doi.org/10.1038/s41746-023-00986-6) (2018-2024):**
 - **Problem:** Sepsis is the leading cause of in-hospital mortality; early detection saves lives
-- **Solution:** ML model predicting sepsis onset 4-6 hours before clinical recognition
+- **Solution:** Sepsis Watch — deep learning model predicting sepsis onset, deployed in EDs
 - **What went right:**
   - Strong clinical champion (infectious disease physician)
   - Extensive workflow integration — alert embedded directly in EHR
   - Nurse-specific action protocol: when alert fires, nurse follows standardized assessment
   - Continuous monitoring and model retraining with new data
-- **Result:** 18% reduction in sepsis mortality over 3 years
+- **Result:** 5% absolute increase in sepsis bundle compliance and 1.9% absolute decrease in in-hospital sepsis-related mortality ([Sendak et al., npj Digital Medicine, 2024](https://doi.org/10.1038/s41746-023-00986-6))
 
-**Case B — Failure: IBM Watson for Oncology (2013-2022):**
+**Case B — Failure: [IBM Watson for Oncology](https://doi.org/10.1200/JOP.18.00417) (2013-2022):**
 - **Problem:** Assist oncologists with treatment recommendations
 - **Solution:** Watson analyzed patient data and recommended treatments based on clinical evidence
 - **What went wrong:**
@@ -224,7 +224,7 @@ The minimum viable business case for hospital leadership requires:
   - Recommendations sometimes conflicted with local clinical guidelines
   - No clear workflow integration — oncologists had to leave their normal workflow to consult Watson
   - Marketed as "cognitive computing" creating unrealistic expectations
-- **Result:** IBM discontinued Watson Health; most hospital contracts were not renewed
+- **Result:** IBM discontinued Watson Health; most hospital contracts were not renewed ([Fouladvand et al., JCO Oncol Pract, 2019](https://doi.org/10.1200/JOP.18.00417))
 
 **Case C — Mixed: AI-powered radiology triage (various vendors, 2020-2026):**
 - **Problem:** Long radiology read times, especially off-hours; critical findings sometimes delayed
