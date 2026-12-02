@@ -27,7 +27,7 @@ Most healthcare AI projects fail to reach clinical deployment — not because of
 
 | Statistic | Source |
 |-----------|--------|
-| ~80% of healthcare AI projects never move past the pilot phase | [Gartner, 2024](https://www.forbes.com/councils/forbestechcouncil/2024/11/15/why-85-of-your-ai-models-may-fail/) |
+| ~85% of healthcare AI projects never move past the pilot phase | [Gartner, 2024](https://www.forbes.com/councils/forbestechcouncil/2024/11/15/why-85-of-your-ai-models-may-fail/) |
 | Only 18% of healthcare organizations say they are ready to deploy AI in care delivery | [HIMSS, 2025](https://www.healthcareitnews.com/news/only-18-healthcare-organizations-ready-ai-himss-market-insights-study-reveals) |
 | 74% of healthcare organizations that launched AI pilots failed to scale within 18 months | [McKinsey, 2024](https://www.mckinsey.com/industries/healthcare/our-insights/generative-ai-in-healthcare-adoption-trends-and-whats-next) |
 | Healthcare CFOs face a wide readiness gap — only 49% feel equipped for AI decisions despite 73% being expected to lead them | [Deloitte, 2025](https://www.prnewswire.com/news-releases/healthcare-cfos-face-a-wide-readiness-gap-as-business-performance-and-ai-value-expectations-rise-deloitte-survey-finds-302848625.html) |
