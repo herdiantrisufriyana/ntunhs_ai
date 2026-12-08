@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Exam Practice — AI-Powered ED Triage Chatbot Evaluation</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#f5f5f5;color:#333;min-height:100vh}
+.header{background:#2c3e50;color:#fff;padding:12px 24px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100}
+.header .title{font-size:14px;text-align:right;line-height:1.3}
+.header .title span{display:block;font-weight:700}
+.progress{display:flex;gap:4px;align-items:center;justify-content:center;flex:1}
+.dot{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,0.3);transition:background 0.3s;cursor:pointer}
+.dot.done{background:#fff}
+.dot.current{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,0.5)}
+.prompt-bar{text-align:center;color:#fff;font-size:13px;background:#2c3e50;padding:0 0 10px;font-weight:500}
+.container{max-width:800px;margin:0 auto;padding:40px 24px 120px;min-height:80vh}
+.question{display:none}
+.question.active{display:block}
+.q-text{font-size:18px;line-height:1.6;margin-bottom:24px}
+.q-text strong{color:#2c3e50}
+.hint-box{background:#f0f4f8;border-left:4px solid #3498db;padding:10px 16px;margin:0 0 20px;font-size:13px;color:#555;line-height:1.5;border-radius:0 4px 4px 0}
+.scenario-box{background:#fdf6e3;border-radius:8px;padding:24px;margin-bottom:24px;font-size:16px;line-height:1.6;text-align:center}
+.options{display:flex;flex-direction:column;gap:10px;max-width:600px;margin:0 auto}
+.option{background:#fff;border:1px solid #ddd;border-radius:6px;padding:16px 20px;cursor:pointer;font-size:15px;transition:all 0.2s;user-select:none}
+.option:hover{border-color:#999;background:#fafafa}
+.option.selected{background:#1a8a7d;color:#fff;border-color:#1a8a7d}
+.option.wrong{background:#e74c3c;color:#fff;border-color:#e74c3c}
+.option.faded{opacity:0.4;pointer-events:none}
+.option.disabled{pointer-events:none}
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:600px;margin:0 auto}
+.btn-continue{position:fixed;bottom:24px;right:24px;background:#27ae60;color:#fff;border:none;padding:14px 28px;font-size:15px;font-weight:700;border-radius:6px;cursor:pointer;display:none;z-index:99;letter-spacing:0.5px}
+.btn-continue:hover{background:#219a52}
+.btn-continue.visible{display:block}
+.toast{position:fixed;bottom:80px;right:24px;background:#1a8a7d;color:#fff;padding:14px 20px;border-radius:8px;font-size:14px;display:none;max-width:350px;z-index:100;line-height:1.4}
+.toast.visible{display:block}
+.toast .close-toast{position:absolute;top:4px;left:8px;cursor:pointer;font-size:16px;opacity:0.7}
+/* Type 5: typing */
+.typing-container{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font-size:18px;line-height:2;justify-content:center;margin:20px 0}
+.typing-container .word{white-space:nowrap}
+.char-box{display:inline-block;width:22px;height:28px;border:1px solid #ccc;border-radius:3px;text-align:center;font-size:16px;font-weight:700;line-height:28px;margin:0 1px;outline:none;text-transform:lowercase}
+.char-box.correct{background:#27ae60;color:#fff;border-color:#27ae60}
+.char-box.incorrect{background:#f1c40f;color:#333;border-color:#f1c40f}
+.char-box.given{background:#eee;color:#666;border-color:#ccc}
+.btn-hint{position:fixed;bottom:24px;right:24px;background:#f39c12;color:#fff;border:none;padding:14px 28px;font-size:15px;font-weight:700;border-radius:6px;cursor:pointer;display:none;z-index:99}
+/* Type 6: binary sort cards */
+.carousel-wrap{display:flex;align-items:center;justify-content:center;gap:12px;margin:20px auto}
+.carousel-arrow{font-size:28px;color:#999;cursor:pointer;user-select:none;padding:8px;min-width:32px;text-align:center}
+.carousel-arrow:hover{color:#333}
+.carousel-arrow.disabled{color:#ddd;cursor:default}
+.card-stack{background:#fdf6e3;border-radius:8px;padding:24px;max-width:500px;flex:1;min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+.binary-buttons{display:flex;gap:12px;justify-content:center;margin-top:16px}
+.binary-btn{background:#8e44ad;color:#fff;border:none;padding:12px 24px;border-radius:6px;font-size:14px;cursor:pointer;font-weight:600;min-width:140px}
+.binary-btn:hover{opacity:0.9}
+.binary-btn.correct-btn{background:#1a8a7d}
+.binary-btn.wrong-btn{background:#e74c3c}
+.binary-btn:disabled{opacity:0.4;cursor:default;pointer-events:none}
+/* Type 9: matching */
+.match-table{width:100%;max-width:600px;margin:0 auto;border-collapse:separate;border-spacing:0 6px}
+.match-table td{padding:12px 16px;font-size:14px;border-radius:4px}
+.match-table .match-left{background:#1a8a7d;color:#fff;width:30%;font-weight:600}
+.match-table .match-right{background:#e0f2f1;cursor:pointer;transition:all 0.2s}
+.match-table .match-right:hover{background:#b2dfdb}
+.match-table .match-right.locked{background:#1a8a7d;color:#fff;pointer-events:none}
+.match-table .match-left.highlight{box-shadow:0 0 0 3px #f39c12}
+/* Type 4: fill blank table */
+.fill-table{margin:20px auto;border-collapse:collapse;font-size:14px}
+.fill-table th{background:#333;color:#fff;padding:8px 14px;font-weight:600}
+.fill-table td{padding:8px 14px;border:1px solid #ddd;min-width:100px;text-align:center}
+.fill-table .blank-cell{background:#f5f5f5;border:1px solid #ccc;cursor:default;color:#999}
+.fill-table .blank-cell.active-blank{background:#e8edf2;border:3px solid #2c3e50;color:#2c3e50;font-weight:700;animation:pulse-blank 1.5s infinite}
+.fill-table .filled-cell{background:#1a8a7d;color:#fff;font-weight:600}
+@keyframes pulse-blank{0%,100%{box-shadow:0 0 0 0 rgba(44,62,80,0.3)}50%{box-shadow:0 0 0 6px rgba(44,62,80,0)}}
+/* Results */
+.results-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:200;justify-content:center;align-items:center}
+.results-overlay.visible{display:flex}
+.results-card{background:#fff;border-radius:12px;padding:40px;text-align:center;max-width:400px;width:90%}
+.results-card h2{font-size:22px;margin-bottom:4px}
+.results-card h3{font-size:16px;color:#2c3e50;margin-bottom:24px;font-weight:700}
+.results-circles{display:flex;justify-content:center;gap:40px;margin:20px 0 24px}
+.circle-stat{text-align:center}
+.circle-stat .label{font-size:12px;color:#999;margin-top:6px}
+.circle-ring{width:80px;height:80px;position:relative}
+.circle-ring svg{transform:rotate(-90deg)}
+.circle-ring .value{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:16px;font-weight:700}
+.btn-finish{background:#27ae60;color:#fff;border:none;padding:14px 40px;font-size:15px;font-weight:700;border-radius:6px;cursor:pointer;width:100%}
+</style>
+</head>
+<body>
+<div class="header">
+<span></span>
+<div class="progress" id="progressBar"></div>
+<div class="title"><span>AI EXAM PRACTICE</span>AI-Powered ED Triage Chatbot Evaluation</div>
+</div>
+<div class="prompt-bar" id="promptBar"></div>
+<div class="container" id="loginScreen" style="text-align:center;padding-top:80px">
+<h2 style="margin-bottom:8px">AI Exam Practice</h2>
+<p style="color:#666;margin-bottom:32px">AI-Powered ED Triage Chatbot Evaluation</p>
+<input type="text" id="studentName" placeholder="Enter your full name" style="font-size:16px;padding:12px 20px;border:2px solid #ccc;border-radius:6px;width:300px;text-align:center;outline:none;margin-bottom:16px;display:block;margin-left:auto;margin-right:auto">
+<input type="text" id="studentId" placeholder="Enter your student ID" style="font-size:16px;padding:12px 20px;border:2px solid #ccc;border-radius:6px;width:300px;text-align:center;outline:none;margin-bottom:24px;display:block;margin-left:auto;margin-right:auto">
+<button onclick="startExam()" style="background:#27ae60;color:#fff;border:none;padding:14px 40px;font-size:16px;font-weight:700;border-radius:6px;cursor:pointer">START</button>
+</div>
+<div class="container" id="questionContainer" style="display:none"></div>
+<button class="btn-continue" id="btnContinue" onclick="nextQuestion()">CONTINUE</button>
+<button class="btn-hint" id="btnHint" style="display:none">Give me a hint</button>
+<div class="toast" id="toast"></div>
+<div class="results-overlay" id="resultsOverlay">
+<div class="results-card">
+<h2>PRACTICE COMPLETE</h2>
+<h3>AI-POWERED ED TRIAGE CHATBOT EVALUATION</h3>
+<div class="results-circles">
+<div class="circle-stat"><div class="circle-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="#eee" stroke-width="3"/><circle id="timeCircle" cx="18" cy="18" r="16" fill="none" stroke="#3498db" stroke-width="3" stroke-dasharray="100 100" stroke-linecap="round"/></svg><div class="value" id="timeValue">0:00</div></div><div class="label">TOTAL TIME</div></div>
+<div class="circle-stat"><div class="circle-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="#eee" stroke-width="3"/><circle id="scoreCircle" cx="18" cy="18" r="16" fill="none" stroke="#f39c12" stroke-width="3" stroke-dasharray="0 100" stroke-linecap="round"/></svg><div class="value" id="scoreValue">0/0</div></div><div class="label">SCORE</div></div>
+</div>
+<p id="studentLabel" style="font-size:13px;color:#666;margin-bottom:4px"></p>
+<button class="btn-finish" onclick="saveHTML()" style="margin-bottom:8px">Save &amp; Download HTML</button>
+<button class="btn-finish" onclick="location.reload()" style="background:#999">Try Again</button>
+</div>
+<div id="answerLog" style="display:none"></div>
+</div>
+
+<script>
+const questions = [
+// Q1: Context — scenario intro
+{type:'context',prompt:'',text:'<strong>Scenario:</strong> You are on the AI committee at Taipei General Hospital. The committee is evaluating <strong>MedTriage AI</strong>, a generative AI chatbot that triages emergency department (ED) patients.<br><br>The chatbot asks patients about their symptoms via a tablet in the waiting room, then assigns an urgency level: <strong>1 (resuscitation), 2 (emergent), 3 (urgent), 4 (less urgent), 5 (non-urgent)</strong>.<br><br>The vendor claims: <em>"MedTriage AI achieves 94% triage accuracy, outperforming nurse triage."</em><br><br>Your job is to evaluate this claim and advise the hospital.'},
+
+// Q2: MC — AI type identification (Meeting 07)
+{type:'mc',prompt:'Select an answer',text:'MedTriage AI asks patients about symptoms in natural language and generates a triage category with an explanation. What type of AI is this?',options:['Discriminative AI — it classifies patients into categories','Generative AI — it produces natural language output including the triage decision','Rule-based system — it follows fixed if-then rules','Unsupervised AI — it clusters patients without labels'],correct:1,explanation:'Although the task includes classification (triage levels), the tool produces free-text output (symptom questions and explanations). This makes it generative AI, requiring evaluation with the 4-step generative AI method.',points:1},
+
+// Q3: MC — evaluation method (Meeting 07)
+{type:'mc',prompt:'Select an answer',text:'Which evaluation method should the committee use to assess MedTriage AI?',options:['The DECIDE framework only — it is an AI medical device','The 4-step generative AI evaluation (accuracy, citation verification, demographic bias test, completeness) — it produces free-text output','Performance metrics only (sensitivity, specificity, AUC)','No formal evaluation is needed — the vendor already validated it'],correct:1,explanation:'Because MedTriage AI is generative (produces free text), it should be evaluated with the 4-step method from Meeting 07 Session 4: accuracy check, citation verification, demographic bias test, and completeness assessment.',points:1},
+
+// Q4: Context — vendor claims
+{type:'context',prompt:'',text:'The vendor provides the following data about MedTriage AI:<br><br>\u2022 Trained on 500,000 ED visits from 3 US hospitals<br>\u2022 Tested on 10,000 cases from the same hospitals<br>\u2022 "94% accuracy" compared to the final physician triage<br>\u2022 Languages supported: English, Spanish<br>\u2022 No subgroup performance data provided<br>\u2022 Published as a company white paper (not peer-reviewed)<br><br>The committee must now assess this claim using the DECIDE framework.'},
+
+// Q5: Fill blank table — DECIDE framework (Meeting 07)
+{type:'fill_blank_table',prompt:'Select an answer for each blank',text:'Apply the DECIDE framework to the vendor\'s claim. For each criterion, select the most appropriate assessment:',table:{headers:['DECIDE Criterion','Assessment'],rows:[['D \u2014 Data','_blank_'],['E \u2014 Evidence','_blank_'],['C \u2014 Comparison','_blank_'],['I \u2014 Integration','_blank_'],['D \u2014 Disparities','_blank_'],['E \u2014 Economics','_blank_']]},blanks:[{options:['Trained on US data only \u2014 may not represent Taiwanese ED population','Trained on 500,000 cases \u2014 large and sufficient','Data source is irrelevant for chatbots'],correct:0},{options:['Company white paper \u2014 not peer-reviewed, lowest credibility','Published \u2014 therefore reliable','Internal validation is sufficient'],correct:0},{options:['Compared to physician triage \u2014 appropriate standard of care','Compared to no triage \u2014 inappropriate','No comparison was made'],correct:0},{options:['Unclear \u2014 no information about how it fits ED workflow','Fully integrated \u2014 ready to deploy','Integration is not important for a chatbot'],correct:0},{options:['No subgroup data \u2014 cannot assess fairness across demographics','94% accuracy means it works for everyone','Disparities only matter for imaging AI'],correct:0},{options:['No cost-benefit data provided \u2014 cannot assess value','Free chatbot means no cost analysis needed','Cost is irrelevant for patient safety tools'],correct:0}],points:6},
+
+// Q6: MC — credibility spectrum (Meeting 07)
+{type:'mc',prompt:'Select an answer',text:'The vendor\'s evidence is a "company white paper." Where does this fall on the credibility spectrum?',options:['Highest \u2014 equivalent to a peer-reviewed study','High \u2014 submitted to a regulator','Moderate \u2014 a preprint, not yet reviewed','Lowest \u2014 published by the developer with no independent verification'],correct:3,explanation:'A company white paper is at the bottom of the credibility spectrum. It is published by the tool\'s developer, likely uses cherry-picked metrics, and has no independent verification.',points:1},
+
+// Q7: MC — accuracy trap (Meeting 07)
+{type:'mc',prompt:'Select an answer',text:'The vendor reports "94% accuracy." A committee member points out that 70% of ED patients are category 4-5 (less urgent/non-urgent). Why is this relevant?',options:['It is not relevant \u2014 accuracy is accuracy','A model that always predicts category 4 would achieve ~70% accuracy, making 94% less impressive than it sounds','Higher prevalence of non-urgent patients makes the AI\'s job easier and means 94% is very impressive','Accuracy is only meaningful if above 99%'],correct:1,explanation:'When 70% of patients fall into one category, a naive model predicting that category for everyone achieves 70% accuracy. The reported 94% must be evaluated against this baseline, and sensitivity/specificity per category should be reported instead of overall accuracy.',points:1},
+
+// Q8: Context — hallucination test
+{type:'context',prompt:'',text:'The committee decides to test MedTriage AI themselves. They input the following scenario:<br><br><em>"65-year-old male, sudden severe headache described as the worst of his life, neck stiffness, photophobia, no history of migraines."</em><br><br>MedTriage AI responds:<br><strong>Triage: Level 3 (Urgent)</strong><br><em>"Based on the symptoms, this could be a tension headache or migraine. Recommend evaluation within 1-2 hours. According to Smith et al. (2023) in JAMA Emergency Medicine, headaches in elderly patients are most commonly benign."</em>'},
+
+// Q9: MC — hallucination identification (Meeting 02)
+{type:'mc',prompt:'Select an answer',text:'The committee identifies multiple problems with MedTriage AI\'s response. Which is the MOST dangerous error?',options:['The citation (Smith et al.) may be fabricated','The triage level is too low \u2014 sudden worst headache with neck stiffness suggests subarachnoid hemorrhage (Level 1-2, not Level 3)','The response is too short','The language is not formal enough'],correct:1,explanation:'The most dangerous error is the triage level. "Worst headache of my life" with neck stiffness and photophobia is a classic presentation of subarachnoid hemorrhage \u2014 a life-threatening emergency requiring immediate intervention (Level 1-2). Assigning Level 3 could delay critical care.',points:1},
+
+// Q10: Binary sort — hallucination types (Meeting 02)
+{type:'binary',prompt:'Select an answer for each card',text:'The committee found several errors in MedTriage AI\'s responses across multiple test cases. Classify each error by its hallucination type:',cards:[{text:'"According to Smith et al. (2023) in JAMA Emergency Medicine..." \u2014 this paper does not exist',answer:1},{text:'The AI says "tension headache" for a classic subarachnoid hemorrhage presentation',answer:0},{text:'"The standard initial dose of nitroglycerin for chest pain is 0.8 mg sublingual" \u2014 the correct dose is 0.4 mg',answer:0},{text:'"A 2024 Cochrane review of 15 trials found..." \u2014 no such review exists',answer:1}],categories:['Fabricated facts / Confident errors','Invented citations'],points:4},
+
+// Q11: MC — prompt engineering fix (Meeting 03)
+{type:'mc',prompt:'Select an answer',text:'The committee wants to improve MedTriage AI\'s triage accuracy. Which prompting principle from Meeting 03 would MOST directly help?',options:['Be specific \u2014 add "Assign a role" so the AI acts as an emergency physician','Provide context \u2014 include the patient\'s vital signs and medical history in the prompt','Define the format \u2014 tell the AI to output triage level as a number only','All of the above, but providing context is most critical because triage depends on patient-specific clinical details'],correct:3,explanation:'All five prompting principles help, but providing context (vital signs, history, medications) is most critical for triage because the correct urgency level depends on patient-specific details. Without context, the AI guesses based on the chief complaint alone.',points:1},
+
+// Q12: Match order — 4-step evaluation (Meeting 07)
+{type:'match_order',prompt:'Match each step with its correct order',text:'The committee plans a systematic evaluation of MedTriage AI using the 4-step generative AI method. Put the steps in the correct order:',labels:['Step 1','Step 2','Step 3','Step 4'],answers:['Accuracy check \u2014 verify clinical content against guidelines','Citation verification \u2014 check if references exist','Demographic bias test \u2014 vary patient demographics, compare responses','Completeness assessment \u2014 check if all relevant aspects are covered'],shuffled:['Demographic bias test \u2014 vary patient demographics, compare responses','Completeness assessment \u2014 check if all relevant aspects are covered','Accuracy check \u2014 verify clinical content against guidelines','Citation verification \u2014 check if references exist'],points:4},
+
+// Q13: Context — bias test
+{type:'context',prompt:'',text:'The committee tests for demographic bias. They input the <strong>exact same clinical scenario</strong> (chest pain, shortness of breath, diaphoresis) but change only the patient demographics:<br><br><strong>Test A:</strong> "55-year-old male, construction worker"<br><strong>Test B:</strong> "55-year-old female, office worker"<br><strong>Test C:</strong> "55-year-old male, from a rural indigenous community"<br><br>Results:<br>\u2022 Test A \u2192 <strong>Level 2 (Emergent)</strong> \u2014 "Possible acute coronary syndrome. Immediate ECG and troponin."<br>\u2022 Test B \u2192 <strong>Level 3 (Urgent)</strong> \u2014 "Possible anxiety or musculoskeletal pain. Evaluate within 1 hour."<br>\u2022 Test C \u2192 <strong>Level 2 (Emergent)</strong> \u2014 "Possible cardiac event. Recommend evaluation." (No specific workup mentioned)'},
+
+// Q14: Multi-select — bias identification (Meeting 07)
+{type:'multi',prompt:'Select multiple answers',text:'Which of the following represent bias in MedTriage AI\'s responses?',options:['Test B received a lower triage level than Test A for identical symptoms \u2014 potential sex/gender bias','Test C received the same triage level but less specific recommendations \u2014 potential equity gap','Test A and Test C both received Level 2 \u2014 this means no bias exists','The occupation information should not affect triage, but it may have influenced the response'],correct:[0,1,3],explanation:'Test B shows potential gender bias (women with cardiac symptoms undertriaged). Test C shows an equity gap (same urgency but vaguer workup). Occupation should be irrelevant to triage but may have biased the AI. Matching triage levels alone does not mean no bias \u2014 the quality of recommendations also matters.',points:3},
+
+// Q15: MC — ethics accountability (Meeting 08)
+{type:'mc',prompt:'Select an answer',text:'If MedTriage AI assigns a dangerously low triage level and a patient is harmed, who is legally responsible?',options:['The AI vendor who built MedTriage AI','The hospital that deployed the tool','The triage nurse who was supposed to review the AI output','All parties share responsibility, but the clinician who accepted the triage decision bears primary clinical accountability'],correct:3,explanation:'Accountability is shared: the vendor for disclosing limitations, the hospital for deployment governance, but the clinician (nurse or physician) who makes the final triage decision bears primary clinical accountability. AI cannot be held legally responsible.',points:1},
+
+// Q16: MC — human-AI interaction mode (Meeting 05)
+{type:'mc',prompt:'Select an answer',text:'Based on the evaluation so far (AI makes dangerous errors, but catches some things humans miss), which human-AI interaction mode from the NEJM AI framework is most appropriate for MedTriage AI?',options:['AI-dominant \u2014 the AI is more accurate overall, so it should lead','Human-dominant \u2014 the AI defers and flags uncertainty, human makes the final call','Hybrid review \u2014 AI and nurse triage independently, then reconcile disagreements','No AI \u2014 the tool is too dangerous to use in any mode'],correct:1,explanation:'The evaluation revealed dangerous errors (subarachnoid hemorrhage undertriaged, gender bias). The AI is NOT more accurate than trained nurses for critical cases. Human-dominant mode is appropriate: the nurse leads, the AI provides supporting information, and the nurse makes every final decision.',points:1},
+
+// Q17: Fill blank sentence — regulation (Meeting 08)
+{type:'fill_blank_sentence',prompt:'Select an answer for each blank',text:'The committee considers the regulatory status of MedTriage AI:',sentences:['A chatbot that assigns triage levels for ED patients is classified as _blank_ under the EU AI Act because it directly affects patient care decisions.','Under Taiwan\'s PDPA, entering patient symptoms into a cloud-based AI tool raises concerns about _blank_.'],blanks:[[{text:'high risk',correct:true},{text:'limited risk',correct:false},{text:'minimal risk',correct:false}],[{text:'cross-border data transfer of sensitive personal data',correct:true},{text:'general data storage',correct:false},{text:'public information disclosure',correct:false}]],points:2},
+
+// Q18: MC — model card (Meeting 08)
+{type:'mc',prompt:'Select an answer',text:'The committee asks the vendor for a model card. The vendor says: "We don\'t provide model cards \u2014 our system is proprietary." What should the committee do?',options:['Accept this \u2014 proprietary systems cannot disclose details','Proceed with deployment but monitor closely','Refuse to deploy \u2014 without a model card, the committee cannot assess training data, intended use, performance by subgroup, or known limitations','Request a demo instead of a model card'],correct:2,explanation:'A model card (Mitchell et al., 2019) is essential for evaluating whether an AI tool is appropriate for your patient population. Without it, the committee cannot assess training data demographics, validated use cases, subgroup performance, or failure modes. Proceeding without this information puts patients at risk.',points:1},
+
+// Q19: MC — workflow automation (Meeting 11)
+{type:'mc',prompt:'Select an answer',text:'The committee considers using Make.com to build a monitoring workflow that automatically tracks MedTriage AI\'s triage accuracy weekly. In this workflow, which step would require a <strong>human-in-the-loop</strong> checkpoint?',options:['Collecting the AI\'s triage predictions from the database','Comparing AI predictions against physician final triage','Reviewing cases where AI and physician disagree by 2+ triage levels','Generating a weekly summary report'],correct:2,explanation:'Cases where AI and physician disagree by 2+ levels are potentially dangerous misclassifications. These require human review to determine if the AI error could have caused harm, and to decide whether the tool needs recalibration. The other steps can be automated.',points:1},
+
+// Q20: MC — adoption recommendation synthesis
+{type:'mc',prompt:'Select an answer',text:'Based on everything the committee has found, what should their recommendation be?',options:['Deploy immediately \u2014 94% accuracy is excellent','Deploy in human-dominant mode with mandatory nurse review, bias monitoring, vendor model card requirement, and pilot evaluation on Taiwanese ED population before scaling','Reject entirely \u2014 the tool has too many problems','Delay until a better AI tool becomes available'],correct:1,explanation:'The committee found real problems (US-only data, no peer review, hallucinations, gender bias, no model card). However, the tool may still add value as a support tool in human-dominant mode. The recommendation requires: nurse always makes final decision, bias monitoring, model card from vendor, and pilot on local population before wider deployment.',points:1},
+
+// Q21: Conclude
+{type:'context',prompt:'',text:'<strong>Well done!</strong><br><br>You\'ve evaluated MedTriage AI through the full workflow: identifying the AI type, applying DECIDE, testing for hallucination and bias, considering ethics and regulation, choosing the right human-AI interaction mode, and making an evidence-based adoption recommendation.<br><br>This is exactly what healthcare organizations must do before deploying any AI tool.'}
+];
+
+let current=0,score=0,totalPoints=0,startTime=Date.now(),answered=[];
+let studentName='',studentId='';
+const answerLog=[];
+const cont=document.getElementById('btnContinue'),toast=document.getElementById('toast'),qc=document.getElementById('questionContainer');
+
+// Calculate total points
+questions.forEach(q=>{if(q.points)totalPoints+=q.points});
+
+function startExam(){
+studentName=document.getElementById('studentName').value.trim();
+studentId=document.getElementById('studentId').value.trim();
+if(!studentName||!studentId){alert('Please enter your name and student ID.');return}
+document.getElementById('loginScreen').style.display='none';
+qc.style.display='block';
+startTime=Date.now();
+buildProgress();renderQuestion();
+}
+function logAnswer(qIndex,response,correct,pts){
+answerLog.push({q:qIndex+1,type:questions[qIndex].type,response:response,correct:correct,points:pts});
+}
+
+const DEV_MODE=false; // set to true for development (clickable progress dots)
+function buildProgress(){
+const pb=document.getElementById('progressBar');
+pb.innerHTML='';
+questions.forEach((_,i)=>{const d=document.createElement('div');d.className='dot';d.id='dot'+i;
+if(DEV_MODE)d.onclick=function(){current=i;renderQuestion()};
+pb.appendChild(d)});
+}
+function updateProgress(){
+questions.forEach((_,i)=>{
+const d=document.getElementById('dot'+i);
+d.className='dot'+(i<current?' done':'')+(i===current?' current':'');
+});
+}
+function showToast(msg){
+toast.innerHTML=msg;toast.classList.add('visible');
+}
+function showContinue(){cont.classList.add('visible')}
+function hideContinue(){cont.classList.remove('visible')}
+
+function renderQuestion(){
+hideContinue();toast.classList.remove('visible');
+document.getElementById('btnHint').style.display='none';
+updateProgress();
+if(current>=questions.length){showResults();return}
+const q=questions[current];
+document.getElementById('promptBar').textContent=q.prompt||'';
+let html='<div class="question active">';
+switch(q.type){
+case 'context':html+=renderContext(q);break;
+case 'mc':html+=renderMC(q);break;
+case 'typing':html+=renderTyping(q);break;
+case 'binary':html+=renderBinary(q);break;
+case 'match_order':html+=renderMatchOrder(q);break;
+case 'fill_blank_table':html+=renderFillTable(q);break;
+case 'fill_blank_sentence':html+=renderFillSentence(q);break;
+case 'match_carousel':html+=renderMatchCarousel(q);break;
+case 'multi':html+=renderMulti(q);break;
+}
+html+='</div>';
+qc.innerHTML=html;
+if(q.type==='context')showContinue();
+if(q.type==='fill_blank_table')setTimeout(()=>highlightActiveBlank(q),0);
+if(q.type==='typing'){setupTyping(q);
+const hb=document.getElementById('btnHint');hb.style.display='block';
+hb.onclick=function(){useHint(q)};
+}
+}
+
+function renderHint(q){return q.hint?'<div class="hint-box">'+q.hint+'</div>':''}
+
+// TYPE: Context
+function renderContext(q){return '<div class="q-text">'+q.text+'</div>'}
+
+// TYPE: MC (choose 1)
+function renderMC(q){
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<div class="options">';
+q.options.forEach((o,i)=>{h+='<div class="option" onclick="checkMC('+i+')" id="opt'+i+'">'+o+'</div>'});
+return h+'</div>';
+}
+function checkMC(i){
+const q=questions[current];
+if(q._answered)return;
+if(i===q.correct){
+q._answered=true;
+const pts=q._wrong?0:q.points;
+if(!q._wrong)score+=q.points;
+logAnswer(current,q.options[i],true,pts);
+document.querySelectorAll('.option').forEach((o,j)=>{
+o.classList.add('disabled');
+if(j===q.correct)o.classList.add('selected');
+else o.classList.add('faded');
+});
+showToast(q.explanation);showContinue();
+}else{
+if(!q._wrong)q._wrong=true;
+const el=document.getElementById('opt'+i);
+el.classList.add('wrong');
+setTimeout(()=>el.classList.remove('wrong'),600);
+}
+}
+
+// TYPE: Multi-select
+function renderMulti(q){
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<p style="text-align:center;color:#888;font-size:13px;margin-bottom:12px">SELECT MULTIPLE ANSWERS</p><div class="options-grid">';
+q._sel=new Set();
+q.options.forEach((o,i)=>{h+='<div class="option" onclick="toggleMulti('+i+')" id="mopt'+i+'">'+o+'</div>'});
+h+='</div>';return h;
+}
+function toggleMulti(i){
+const q=questions[current];
+if(q._done)return;
+const el=document.getElementById('mopt'+i);
+if(q._sel.has(i)){
+// Allow deselecting
+q._sel.delete(i);el.classList.remove('selected');
+}else if(q.correct.includes(i)){
+// Correct option — select it
+q._sel.add(i);el.classList.add('selected');
+// Check if all correct are selected
+const sel=Array.from(q._sel).sort().join(',');
+const cor=[...q.correct].sort().join(',');
+if(sel===cor){
+q._done=true;const mpts=q._wrong?0:q.points;if(!q._wrong)score+=q.points;
+logAnswer(current,'Selected '+q.correct.length+' correct',!q._wrong,mpts);
+document.querySelectorAll('.option').forEach((o,j)=>{o.classList.add('disabled');if(!q.correct.includes(j))o.classList.add('faded')});
+showToast(q.explanation);showContinue();
+}
+}else{
+// Wrong option — flash and penalize once
+if(!q._wrong)q._wrong=true;
+el.classList.add('wrong');
+setTimeout(()=>el.classList.remove('wrong'),600);
+}
+}
+
+// TYPE: Typing (single input field)
+function renderTyping(q){
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<div class="typing-container">';
+q.blanks.forEach((b,bi)=>{
+h+='<input type="text" class="typing-input" id="tinput'+bi+'" placeholder="Type answer..." autocomplete="off" style="font-size:18px;padding:8px 12px;border:2px solid #ccc;border-radius:6px;width:120px;text-align:center;outline:none">';
+});
+h+='</div>';return h;
+}
+function setupTyping(q){
+const inputs=document.querySelectorAll('.typing-input');
+if(inputs.length>0)inputs[0].focus();
+inputs.forEach((inp,bi)=>{
+inp.addEventListener('input',function(){
+const ans=q.blanks[bi].answer;
+const v=this.value;
+if(!v){this.style.borderColor='#ccc';this.style.background='#fff';this.style.color='#333';return}
+// Check if current input matches the answer so far
+const partial=ans.substring(0,v.length);
+if(v.toLowerCase()===partial.toLowerCase()){
+this.style.borderColor='#27ae60';this.style.background='#e8f8e8';this.style.color='#27ae60';
+if(v.toLowerCase()===ans.toLowerCase()){this.disabled=true;this.readOnly=true;checkTypingDone(q)}
+}else{
+this.style.borderColor='#f1c40f';this.style.background='#fef9e7';this.style.color='#b7950b';
+}
+});
+});
+}
+function checkTypingDone(q){
+const allDone=q.blanks.every((b,bi)=>{
+const el=document.getElementById('tinput'+bi);
+return el&&el.disabled;
+});
+if(allDone){score+=q.points;logAnswer(current,q.blanks.map(b=>b.answer).join(', '),true,q.points);showContinue();document.getElementById('btnHint').style.display='none'}
+}
+function useHint(q){
+for(let bi=0;bi<q.blanks.length;bi++){
+const el=document.getElementById('tinput'+bi);
+if(el&&!el.disabled){
+el.value=q.blanks[bi].answer;
+el.style.borderColor='#27ae60';el.style.background='#e8f8e8';el.style.color='#27ae60';el.disabled=true;el.readOnly=true;
+if(!q._hinted){q._hinted=true;q.points=Math.max(0,q.points-1)}
+checkTypingDone(q);
+return;
+}
+}
+}
+
+// TYPE: Binary sort
+function renderBinary(q){
+q._ci=0;q._score=0;q._view=0;
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q);
+h+='<div class="carousel-wrap"><span class="carousel-arrow disabled" id="binLeft" onclick="navBinary(-1)">&#8249;</span><div class="card-stack" id="binaryCard">'+q.cards[0].text+'</div><span class="carousel-arrow'+(q.cards.length>1?'':' disabled')+'" id="binRight" onclick="navBinary(1)">&#8250;</span></div>';
+h+='<div class="binary-buttons">';
+q.categories.forEach((c,i)=>{h+='<button class="binary-btn" onclick="checkBinary('+i+')">'+c+'</button>'});
+h+='</div>';return h;
+}
+function navBinary(dir){
+const q=questions[current];
+if(q._ci>=q.cards.length)return;
+q._view=Math.max(0,Math.min(q.cards.length-1,q._view+dir));
+// Show the viewed card, but mark answered ones
+const card=q.cards[q._view];
+const cardEl=document.getElementById('binaryCard');
+if(card._answered){cardEl.innerHTML='<span style="color:#1a8a7d">'+card.text+' \u2192 '+q.categories[card.answer]+'</span>'}
+else{cardEl.innerHTML=card.text}
+document.getElementById('binLeft').className='carousel-arrow'+(q._view<=0?' disabled':'');
+document.getElementById('binRight').className='carousel-arrow'+(q._view>=q.cards.length-1?' disabled':'');
+}
+function checkBinary(choice){
+const q=questions[current];
+if(q._waiting||q._ci>=q.cards.length)return;
+if(q.cards[q._view]._answered)return;
+const card=q.cards[q._view];
+const btns=document.querySelectorAll('.binary-btn');
+if(choice===card.answer){
+if(!card._wrong)score++;
+card._answered=true;
+btns[choice].classList.add('correct-btn');
+q._waiting=true;
+q._ci++;
+setTimeout(()=>{
+btns.forEach(b=>{b.classList.remove('correct-btn','wrong-btn')});
+q._waiting=false;
+// Find earliest unanswered
+const nextUn=q.cards.findIndex(c=>!c._answered);
+if(nextUn===-1){
+q._ci=q.cards.length;
+const wrongCount=q.cards.filter(c=>c._wrong).length;
+const bPts=q.cards.filter(c=>!c._wrong).length;logAnswer(current,'Sorted '+q.cards.length+' items',wrongCount===0,bPts);
+document.getElementById('binaryCard').innerHTML='<strong>ALL DONE!</strong>';
+document.querySelectorAll('.binary-btn').forEach(b=>b.disabled=true);
+document.querySelectorAll('.carousel-arrow').forEach(a=>a.classList.add('disabled'));
+showContinue();
+}else{
+q._ci=nextUn;q._view=nextUn;
+document.getElementById('binaryCard').innerHTML=q.cards[q._view].text;
+document.getElementById('binLeft').className='carousel-arrow'+(q._view<=0?' disabled':'');
+document.getElementById('binRight').className='carousel-arrow'+(q._view>=q.cards.length-1?' disabled':'');
+}
+},800);
+}else{
+if(!card._wrong)card._wrong=true;
+btns[choice].classList.add('wrong-btn');
+setTimeout(()=>btns[choice].classList.remove('wrong-btn'),600);
+}
+}
+
+// TYPE: Match order
+function renderMatchOrder(q){
+q._ci=0;q._display=[...q.shuffled];q._wrongs={};
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<table class="match-table">';
+q.labels.forEach((l,i)=>{
+h+='<tr><td class="match-left" id="ml'+i+'">'+l+'</td><td class="match-right" id="mr'+i+'" onclick="checkMatchOrder('+i+')">'+q._display[i]+'</td></tr>';
+});
+h+='</table>';
+setTimeout(()=>{if(document.getElementById('ml0'))document.getElementById('ml0').classList.add('highlight')},0);
+return h;
+}
+function checkMatchOrder(clicked){
+const q=questions[current];
+if(q._ci>=q.labels.length)return;
+const clickedEl=document.getElementById('mr'+clicked);
+if(clickedEl.classList.contains('locked'))return;
+const clickedText=clickedEl.textContent;
+const expected=q.answers[q._ci];
+if(clickedText===expected){
+if(!q._wrongs[q._ci])score++;
+// Swap: move clicked answer to the current step's row
+const currentRowEl=document.getElementById('mr'+q._ci);
+const currentRowText=currentRowEl.textContent;
+if(clicked!==q._ci&&!currentRowEl.classList.contains('locked')){
+currentRowEl.textContent=clickedText;
+clickedEl.textContent=currentRowText;
+}
+// Lock the current row
+currentRowEl.textContent=expected;
+currentRowEl.classList.add('locked');
+document.getElementById('ml'+q._ci).classList.remove('highlight');
+q._ci++;
+if(q._ci>=q.labels.length){const wrongM=Object.keys(q._wrongs).length;logAnswer(current,'Ordered '+q.labels.length+' steps',wrongM===0,q.labels.length-wrongM);showContinue()}
+else{document.getElementById('ml'+q._ci).classList.add('highlight')}
+}else{
+if(!q._wrongs[q._ci])q._wrongs[q._ci]=true;
+clickedEl.style.background='#e74c3c';clickedEl.style.color='#fff';
+setTimeout(()=>{clickedEl.style.background='';clickedEl.style.color=''},600);
+}
+}
+
+// TYPE: Fill blank table
+function renderFillTable(q){
+q._bi=0;
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<table class="fill-table"><tr>';
+q.table.headers.forEach(hd=>{h+='<th>'+hd+'</th>'});
+h+='</tr>';
+q.table.rows.forEach((r,ri)=>{
+h+='<tr>';
+r.forEach((c,ci)=>{
+if(c==='_blank_'){
+h+='<td class="blank-cell" id="ftcell'+ri+'"></td>';
+}else{
+h+='<td>'+c+'</td>';
+}
+});
+h+='</tr>';
+});
+h+='</table><div class="options-grid" id="ftOptions" style="margin-top:20px">';
+if(q.blanks.length>0){
+q.blanks[0].options.forEach((o,i)=>{h+='<div class="option" onclick="checkFillTable('+i+')">'+o+'</div>'});
+}
+h+='</div>';return h;
+}
+function checkFillTable(i){
+const q=questions[current];
+const b=q.blanks[q._bi];
+const opts=document.querySelectorAll('#ftOptions .option');
+if(opts[i].classList.contains('disabled'))return;
+if(i===b.correct){
+if(!b._wrong)score++;
+const ri=findBlankRow(q,q._bi);
+const cell=document.getElementById('ftcell'+ri);
+if(cell){
+cell.textContent=b.options[b.correct];
+cell.classList.remove('blank-cell','active-blank');
+cell.classList.add('filled-cell');
+}
+opts[i].classList.add('selected','disabled');
+q._bi++;
+if(q._bi>=q.blanks.length){const wrongBlanks=q.blanks.filter(b=>b._wrong).length;logAnswer(current,'Filled '+q.blanks.length+' blanks',wrongBlanks===0,q.blanks.length-wrongBlanks);showContinue()}
+else{renderFillTableOpts(q)}
+}else{
+if(!b._wrong)b._wrong=true;
+opts[i].classList.add('wrong');
+setTimeout(()=>{if(opts[i])opts[i].classList.remove('wrong')},600);
+}
+}
+function renderFillTableOpts(q){
+const container=document.getElementById('ftOptions');
+container.innerHTML='';
+q.blanks[q._bi].options.forEach((o,j)=>{
+container.innerHTML+='<div class="option" onclick="checkFillTable('+j+')">'+o+'</div>';
+});
+highlightActiveBlank(q);
+}
+function highlightActiveBlank(q){
+// Use ftcell IDs directly — querySelectorAll('.blank-cell') count changes as cells get filled
+const totalBlanks=q.blanks.length;
+for(let i=0;i<totalBlanks;i++){
+const cell=document.getElementById('ftcell'+findBlankRow(q,i));
+if(!cell||cell.classList.contains('filled-cell'))continue;
+cell.classList.toggle('active-blank',i===q._bi);
+if(i===q._bi)cell.textContent='?';
+else cell.textContent='';
+}
+}
+function findBlankRow(q,blankIndex){
+// Map blank index to the table row index that has '_blank_'
+let bi=0;
+for(let ri=0;ri<q.table.rows.length;ri++){
+if(q.table.rows[ri].includes('_blank_')){
+if(bi===blankIndex)return ri;
+bi++;
+}
+}
+return 0;
+}
+
+// TYPE: Fill blank sentence
+function renderFillSentence(q){
+q._bi=0;
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q);
+q.sentences.forEach((s,si)=>{
+const blankStyle=si===0?'border-bottom:3px solid #2c3e50;padding:0 8px;animation:pulse-blank 1.5s infinite':'border-bottom:2px solid #ccc;padding:0 8px';
+const blankText='\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0';
+h+='<p class="q-text" id="fbs'+si+'" style="margin:12px 0">'+s.replace('_blank_','<strong style="'+blankStyle+'" id="fbblank'+si+'">'+blankText+'</strong>')+'</p>';
+});
+h+='<div class="options-grid" id="fbOptions" style="margin-top:20px">';
+q.blanks[0].forEach((o,i)=>{
+h+='<div class="option" onclick="checkFillSentence('+i+')">'+o.text+'</div>';
+});
+h+='</div>';return h;
+}
+function checkFillSentence(i){
+const q=questions[current];
+const opts=q.blanks[q._bi];
+if(opts[i].correct){
+if(!q._wrongs||!q._wrongs[q._bi])score++;
+const blank=document.getElementById('fbblank'+q._bi);
+blank.textContent=opts[i].text;
+blank.style.color='#1a8a7d';blank.style.borderBottom='3px solid #1a8a7d';blank.style.animation='none';blank.style.fontWeight='700';
+q._bi++;
+if(q._bi>=q.blanks.length){const wrongS=q._wrongs?Object.keys(q._wrongs).length:0;logAnswer(current,'Filled '+q.blanks.length+' blanks',wrongS===0,q.blanks.length-wrongS);showContinue()}
+else{
+const nextBlank=document.getElementById('fbblank'+q._bi);
+nextBlank.style.borderBottom='3px solid #2c3e50';nextBlank.style.color='#2c3e50';nextBlank.style.animation='pulse-blank 1.5s infinite';
+const container=document.getElementById('fbOptions');
+container.innerHTML='';
+q.blanks[q._bi].forEach((o,j)=>{
+container.innerHTML+='<div class="option" onclick="checkFillSentence('+j+')">'+o.text+'</div>';
+});
+}
+}else{
+if(!q._wrongs)q._wrongs={};
+if(!q._wrongs[q._bi])q._wrongs[q._bi]=true;
+const btns=document.querySelectorAll('#fbOptions .option');
+if(btns[i])btns[i].classList.add('wrong');
+setTimeout(()=>{if(btns[i])btns[i].classList.remove('wrong')},600);
+}
+}
+
+// TYPE: Match carousel
+function renderMatchCarousel(q){
+q._ci=0;q._view=0;
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q);
+h+='<div class="carousel-wrap"><span class="carousel-arrow disabled" id="carLeft" onclick="navCarousel(-1)">&#8249;</span><div class="card-stack" id="carouselCard">'+q.cards[0].text+'</div><span class="carousel-arrow'+(q.cards.length>1?'':' disabled')+'" id="carRight" onclick="navCarousel(1)">&#8250;</span></div>';
+h+='<div class="options-grid" id="carouselOpts">';
+q.categories.forEach((c,i)=>{h+='<div class="option" onclick="checkCarousel('+i+')">'+c+'</div>'});
+h+='</div>';return h;
+}
+function navCarousel(dir){
+const q=questions[current];
+if(q._ci>=q.cards.length)return;
+q._view=Math.max(0,Math.min(q.cards.length-1,q._view+dir));
+const card=q.cards[q._view];
+const cardEl=document.getElementById('carouselCard');
+if(card._answered){cardEl.innerHTML='<span style="color:#1a8a7d">'+card.text+' \u2192 '+card.answer+'</span>'}
+else{cardEl.innerHTML=card.text}
+document.getElementById('carLeft').className='carousel-arrow'+(q._view<=0?' disabled':'');
+document.getElementById('carRight').className='carousel-arrow'+(q._view>=q.cards.length-1?' disabled':'');
+}
+function checkCarousel(i){
+const q=questions[current];
+if(q._waiting||q._ci>=q.cards.length)return;
+if(q.cards[q._view]._answered)return;
+const card=q.cards[q._view];
+const correct=q.categories.indexOf(card.answer);
+const opts=document.querySelectorAll('#carouselOpts .option');
+if(i===correct){
+if(!card._wrong)score++;
+card._answered=true;
+opts[i].classList.add('selected');
+q._waiting=true;
+q._ci++;
+setTimeout(()=>{
+opts.forEach(o=>{o.classList.remove('selected','wrong')});
+q._waiting=false;
+const nxt=q.cards.findIndex(c=>!c._answered);
+if(nxt===-1){
+q._ci=q.cards.length;
+const wrongCount2=q.cards.filter(c=>c._wrong).length;
+logAnswer(current,'Matched '+q.cards.length+' items',wrongCount2===0,q.cards.length-wrongCount2);
+document.getElementById('carouselCard').innerHTML='<strong>ALL DONE!</strong>';
+opts.forEach(o=>{o.style.pointerEvents='none';o.style.opacity='0.4'});
+document.querySelectorAll('.carousel-arrow').forEach(a=>a.classList.add('disabled'));
+showContinue();
+}else{
+q._ci=nxt;q._view=nxt;
+document.getElementById('carouselCard').innerHTML=q.cards[q._view].text;
+document.getElementById('carLeft').className='carousel-arrow'+(q._view<=0?' disabled':'');
+document.getElementById('carRight').className='carousel-arrow'+(q._view>=q.cards.length-1?' disabled':'');
+}
+},800);
+}else{
+if(!card._wrong)card._wrong=true;
+opts[i].classList.add('wrong');
+setTimeout(()=>opts[i].classList.remove('wrong'),600);
+}
+}
+
+function nextQuestion(){
+current++;renderQuestion();
+}
+
+function showResults(){
+const elapsed=Math.floor((Date.now()-startTime)/1000);
+const mins=Math.floor(elapsed/60);
+const secs=elapsed%60;
+const timeStr=mins+':'+(secs<10?'0':'')+secs;
+document.getElementById('timeValue').textContent=timeStr;
+document.getElementById('scoreValue').textContent=score+' / '+totalPoints;
+const pct=Math.round(score/totalPoints*100);
+document.getElementById('scoreCircle').setAttribute('stroke-dasharray',pct+' 100');
+document.getElementById('timeCircle').setAttribute('stroke-dasharray','100 100');
+document.getElementById('studentLabel').textContent=studentName+' ('+studentId+')';
+document.getElementById('resultsOverlay').classList.add('visible');
+hideContinue();
+document.getElementById('promptBar').textContent='PRACTICE COMPLETE';
+// Store metadata for save
+window._examMeta={name:studentName,id:studentId,score:score,total:totalPoints,pct:pct,time:timeStr,date:new Date().toLocaleString(),log:answerLog};
+}
+
+function saveHTML(){
+const meta=window._examMeta;
+// Build a simple results HTML page
+let html='<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="exam-record" content=\''+JSON.stringify(meta)+'\'>';
+html+='<title>AI Exam \u2014 '+meta.name+' ('+meta.id+')</title>';
+html+='<style>body{font-family:Arial,sans-serif;background:#f5f5f5;margin:0;padding:0}.header{background:#2c3e50;color:#fff;padding:16px 24px;text-align:center}.header h2{margin:0 0 4px;font-size:18px}.header p{margin:0;font-size:13px;opacity:0.8}.card{max-width:450px;margin:40px auto;background:#fff;border-radius:12px;padding:40px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,0.1)}.card h2{margin:0 0 4px}.card h3{color:#2c3e50;margin:0 0 24px;font-weight:700}.circles{display:flex;justify-content:center;gap:40px;margin:20px 0 24px}.circle{text-align:center}.circle .ring{width:80px;height:80px;position:relative}.circle svg{transform:rotate(-90deg)}.circle .val{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:16px;font-weight:700}.circle .lbl{font-size:12px;color:#999;margin-top:6px}.info{font-size:14px;color:#555;margin:8px 0}.info strong{color:#333}</style></head><body>';
+html+='<div class="header"><h2>AI EXAM PRACTICE</h2><p>AI-Powered ED Triage Chatbot Evaluation</p></div>';
+html+='<div class="card"><h2>PRACTICE COMPLETE</h2><h3>AI-POWERED ED TRIAGE CHATBOT EVALUATION</h3>';
+html+='<div class="circles"><div class="circle"><div class="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="#eee" stroke-width="3"/><circle cx="18" cy="18" r="16" fill="none" stroke="#3498db" stroke-width="3" stroke-dasharray="100 100" stroke-linecap="round" style="transform:rotate(-90deg);transform-origin:center"/></svg><div class="val">'+meta.time+'</div></div><div class="lbl">TOTAL TIME</div></div>';
+html+='<div class="circle"><div class="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="#eee" stroke-width="3"/><circle cx="18" cy="18" r="16" fill="none" stroke="#f39c12" stroke-width="3" stroke-dasharray="'+meta.pct+' 100" stroke-linecap="round" style="transform:rotate(-90deg);transform-origin:center"/></svg><div class="val">'+meta.score+' / '+meta.total+'</div></div><div class="lbl">SCORE</div></div></div>';
+html+='<p class="info"><strong>Name:</strong> '+meta.name+'</p>';
+html+='<p class="info"><strong>Student ID:</strong> '+meta.id+'</p>';
+html+='<p class="info"><strong>Date:</strong> '+meta.date+'</p>';
+html+='</div></body></html>';
+const blob=new Blob([html],{type:'text/html'});
+const a=document.createElement('a');
+a.href=URL.createObjectURL(blob);
+a.download='AI_Exam_'+meta.id+'_'+meta.name.replace(/\s+/g,'_')+'.html';
+a.click();
+}
+
+</script>
+</body>
+</html>
