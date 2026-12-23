@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Exam — ChestScan AI Radiology Report Evaluation</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#f5f5f5;color:#333;min-height:100vh}
+.header{background:#2c3e50;color:#fff;padding:12px 24px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100}
+.header .title{font-size:14px;text-align:right;line-height:1.3}
+.header .title span{display:block;font-weight:700}
+.progress{display:flex;gap:4px;align-items:center;justify-content:center;flex:1}
+.dot{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,0.3);transition:background 0.3s;cursor:pointer}
+.dot.done{background:#fff}
+.dot.current{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,0.5)}
+.prompt-bar{text-align:center;color:#fff;font-size:13px;background:#2c3e50;padding:0 0 10px;font-weight:500}
+.container{max-width:800px;margin:0 auto;padding:40px 24px 120px;min-height:80vh}
+.question{display:none}
+.question.active{display:block}
+.q-text{font-size:18px;line-height:1.6;margin-bottom:24px}
+.q-text strong{color:#2c3e50}
+.hint-box{background:#f0f4f8;border-left:4px solid #3498db;padding:10px 16px;margin:0 0 20px;font-size:13px;color:#555;line-height:1.5;border-radius:0 4px 4px 0}
+.scenario-box{background:#fdf6e3;border-radius:8px;padding:24px;margin-bottom:24px;font-size:16px;line-height:1.6;text-align:center}
+.options{display:flex;flex-direction:column;gap:10px;max-width:600px;margin:0 auto}
+.option{background:#fff;border:1px solid #ddd;border-radius:6px;padding:16px 20px;cursor:pointer;font-size:15px;transition:all 0.2s;user-select:none}
+.option:hover{border-color:#999;background:#fafafa}
+.option.selected{background:#1a8a7d;color:#fff;border-color:#1a8a7d}
+.option.wrong{background:#e74c3c;color:#fff;border-color:#e74c3c}
+.option.faded{opacity:0.4;pointer-events:none}
+.option.disabled{pointer-events:none}
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:600px;margin:0 auto}
+.btn-continue{position:fixed;bottom:24px;right:24px;background:#27ae60;color:#fff;border:none;padding:14px 28px;font-size:15px;font-weight:700;border-radius:6px;cursor:pointer;display:none;z-index:99;letter-spacing:0.5px}
+.btn-continue:hover{background:#219a52}
+.btn-continue.visible{display:block}
+.toast{position:fixed;bottom:80px;right:24px;background:#1a8a7d;color:#fff;padding:14px 20px;border-radius:8px;font-size:14px;display:none;max-width:350px;z-index:100;line-height:1.4}
+.toast.visible{display:block}
+.toast .close-toast{position:absolute;top:4px;left:8px;cursor:pointer;font-size:16px;opacity:0.7}
+/* Type 5: typing */
+.typing-container{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;font-size:18px;line-height:2;justify-content:center;margin:20px 0}
+.typing-container .word{white-space:nowrap}
+.char-box{display:inline-block;width:22px;height:28px;border:1px solid #ccc;border-radius:3px;text-align:center;font-size:16px;font-weight:700;line-height:28px;margin:0 1px;outline:none;text-transform:lowercase}
+.char-box.correct{background:#27ae60;color:#fff;border-color:#27ae60}
+.char-box.incorrect{background:#f1c40f;color:#333;border-color:#f1c40f}
+.char-box.given{background:#eee;color:#666;border-color:#ccc}
+.btn-hint{position:fixed;bottom:24px;right:24px;background:#f39c12;color:#fff;border:none;padding:14px 28px;font-size:15px;font-weight:700;border-radius:6px;cursor:pointer;display:none;z-index:99}
+/* Type 6: binary sort cards */
+.carousel-wrap{display:flex;align-items:center;justify-content:center;gap:12px;margin:20px auto}
+.carousel-arrow{font-size:28px;color:#999;cursor:pointer;user-select:none;padding:8px;min-width:32px;text-align:center}
+.carousel-arrow:hover{color:#333}
+.carousel-arrow.disabled{color:#ddd;cursor:default}
+.card-stack{background:#fdf6e3;border-radius:8px;padding:24px;max-width:500px;flex:1;min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+.binary-buttons{display:flex;gap:12px;justify-content:center;margin-top:16px}
+.binary-btn{background:#8e44ad;color:#fff;border:none;padding:12px 24px;border-radius:6px;font-size:14px;cursor:pointer;font-weight:600;min-width:140px}
+.binary-btn:hover{opacity:0.9}
+.binary-btn.correct-btn{background:#1a8a7d}
+.binary-btn.wrong-btn{background:#e74c3c}
+.binary-btn:disabled{opacity:0.4;cursor:default;pointer-events:none}
+/* Type 9: matching */
+.match-table{width:100%;max-width:600px;margin:0 auto;border-collapse:separate;border-spacing:0 6px}
+.match-table td{padding:12px 16px;font-size:14px;border-radius:4px}
+.match-table .match-left{background:#1a8a7d;color:#fff;width:30%;font-weight:600}
+.match-table .match-right{background:#e0f2f1;cursor:pointer;transition:all 0.2s}
+.match-table .match-right:hover{background:#b2dfdb}
+.match-table .match-right.locked{background:#1a8a7d;color:#fff;pointer-events:none}
+.match-table .match-left.highlight{box-shadow:0 0 0 3px #f39c12}
+/* Type 4: fill blank table */
+.fill-table{margin:20px auto;border-collapse:collapse;font-size:14px}
+.fill-table th{background:#333;color:#fff;padding:8px 14px;font-weight:600}
+.fill-table td{padding:8px 14px;border:1px solid #ddd;min-width:100px;text-align:center}
+.fill-table .blank-cell{background:#f5f5f5;border:1px solid #ccc;cursor:default;color:#999}
+.fill-table .blank-cell.active-blank{background:#e8edf2;border:3px solid #2c3e50;color:#2c3e50;font-weight:700;animation:pulse-blank 1.5s infinite}
+.fill-table .filled-cell{background:#1a8a7d;color:#fff;font-weight:600}
+@keyframes pulse-blank{0%,100%{box-shadow:0 0 0 0 rgba(44,62,80,0.3)}50%{box-shadow:0 0 0 6px rgba(44,62,80,0)}}
+/* Results */
+.results-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:200;justify-content:center;align-items:center}
+.results-overlay.visible{display:flex}
+.results-card{background:#fff;border-radius:12px;padding:40px;text-align:center;max-width:400px;width:90%}
+.results-card h2{font-size:22px;margin-bottom:4px}
+.results-card h3{font-size:16px;color:#2c3e50;margin-bottom:24px;font-weight:700}
+.results-circles{display:flex;justify-content:center;gap:40px;margin:20px 0 24px}
+.circle-stat{text-align:center}
+.circle-stat .label{font-size:12px;color:#999;margin-top:6px}
+.circle-ring{width:80px;height:80px;position:relative}
+.circle-ring svg{transform:rotate(-90deg)}
+.circle-ring .value{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:16px;font-weight:700}
+.btn-finish{background:#27ae60;color:#fff;border:none;padding:14px 40px;font-size:15px;font-weight:700;border-radius:6px;cursor:pointer;width:100%}
+</style>
+</head>
+<body>
+<div class="header">
+<span></span>
+<div class="progress" id="progressBar"></div>
+<div class="title"><span>AI EXAM</span>ChestScan AI Radiology Report Evaluation</div>
+</div>
+<div class="prompt-bar" id="promptBar"></div>
+<div class="container" id="loginScreen" style="text-align:center;padding-top:80px">
+<h2 style="margin-bottom:8px">AI Exam</h2>
+<p style="color:#666;margin-bottom:32px">ChestScan AI Radiology Report Evaluation</p>
+<input type="text" id="studentName" placeholder="Enter your full name" style="font-size:16px;padding:12px 20px;border:2px solid #ccc;border-radius:6px;width:300px;text-align:center;outline:none;margin-bottom:16px;display:block;margin-left:auto;margin-right:auto">
+<input type="text" id="studentId" placeholder="Enter your student ID" style="font-size:16px;padding:12px 20px;border:2px solid #ccc;border-radius:6px;width:300px;text-align:center;outline:none;margin-bottom:24px;display:block;margin-left:auto;margin-right:auto">
+<button onclick="startExam()" style="background:#27ae60;color:#fff;border:none;padding:14px 40px;font-size:16px;font-weight:700;border-radius:6px;cursor:pointer">START</button>
+</div>
+<div class="container" id="questionContainer" style="display:none"></div>
+<button class="btn-continue" id="btnContinue" onclick="nextQuestion()">CONTINUE</button>
+<button class="btn-hint" id="btnHint" style="display:none">Give me a hint</button>
+<div class="toast" id="toast"></div>
+<div class="results-overlay" id="resultsOverlay">
+<div class="results-card">
+<h2>EXAM COMPLETE</h2>
+<h3>CHESTSCAN AI EVALUATION</h3>
+<div class="results-circles">
+<div class="circle-stat"><div class="circle-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="#eee" stroke-width="3"/><circle id="timeCircle" cx="18" cy="18" r="16" fill="none" stroke="#3498db" stroke-width="3" stroke-dasharray="100 100" stroke-linecap="round"/></svg><div class="value" id="timeValue">0:00</div></div><div class="label">TOTAL TIME</div></div>
+<div class="circle-stat"><div class="circle-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="#eee" stroke-width="3"/><circle id="scoreCircle" cx="18" cy="18" r="16" fill="none" stroke="#f39c12" stroke-width="3" stroke-dasharray="0 100" stroke-linecap="round"/></svg><div class="value" id="scoreValue">0/0</div></div><div class="label">SCORE</div></div>
+</div>
+<p id="studentLabel" style="font-size:13px;color:#666;margin-bottom:4px"></p>
+<button class="btn-finish" onclick="saveHTML()" style="margin-bottom:8px">Save &amp; Download HTML</button>
+<button class="btn-finish" onclick="location.reload()" style="background:#999">Try Again</button>
+</div>
+<div id="answerLog" style="display:none"></div>
+</div>
+
+<script>
+const questions = [
+// Q1: Context — scenario intro
+{type:'context',prompt:'',text:'<strong>Scenario:</strong> You are a physician at a rural clinic in Hualien County, Taiwan. The clinic sees 40 patients per day but has no on-site radiologist. Chest X-rays are currently sent to a radiologist in Taipei, with reports returning in <strong>24-48 hours</strong>.<br><br>A vendor offers <strong>ChestScan AI</strong>, a generative AI tool that reads chest X-ray images and generates radiology reports with findings, impressions, and recommendations — all within <strong>5 minutes</strong>.<br><br>The vendor claims: <em>"ChestScan AI achieves 96% agreement with board-certified radiologists and has been validated on over 1 million chest X-rays."</em><br><br>Your clinic director asks you to evaluate this tool.'},
+
+// Q2: MC — AI type (1pt)
+{type:'mc',prompt:'Select an answer',text:'ChestScan AI takes a chest X-ray image as input and generates a free-text radiology report with findings, impressions, and recommendations. What type of AI is this?',options:['Discriminative AI — it classifies X-rays as normal or abnormal','Generative AI — it produces free-text reports from image input','Rule-based system — it follows radiologist-defined detection rules','Multimodal discriminative AI — it combines image and text classification'],correct:1,explanation:'Although ChestScan AI processes images (a discriminative input), its output is free-text natural language (a radiology report). The evaluation must therefore include generative AI methods — checking accuracy of the generated text, not just classification performance.',points:1},
+
+// Q3: MC — evaluation method (1pt)
+{type:'mc',prompt:'Select an answer',text:'Which evaluation approach should you use for ChestScan AI?',options:['Performance metrics only (sensitivity, specificity) — it is an imaging AI','The 4-step generative AI evaluation — it produces free-text reports that must be checked for accuracy, citations, bias, and completeness','The DECIDE framework only — it is a medical device','Ask the radiologist in Taipei if the reports look reasonable'],correct:1,explanation:'Because ChestScan AI generates free-text reports, the 4-step generative AI method applies: accuracy check (are findings correct?), citation verification (if references are cited), demographic bias test (do reports differ by patient demographics?), and completeness (are all relevant findings reported?).',points:1},
+
+// Q4: Context — vendor data
+{type:'context',prompt:'',text:'The vendor provides the following information about ChestScan AI:<br><br>\u2022 Trained on 1.2 million chest X-rays from 5 US academic medical centers<br>\u2022 Tested on 50,000 cases from the same centers<br>\u2022 "96% agreement with radiologists" on 14 common findings<br>\u2022 Supports English reports only<br>\u2022 No performance data for portable X-ray machines (the type your clinic uses)<br>\u2022 Published as a preprint on medRxiv (not yet peer-reviewed)<br>\u2022 FDA 510(k) cleared in the US; not yet approved by Taiwan TFDA<br><br>You apply the DECIDE framework to this information.'},
+
+// Q5: Fill blank table — DECIDE (6pts)
+{type:'fill_blank_table',prompt:'Select an answer for each blank',text:'Apply the DECIDE framework to ChestScan AI. For each criterion, select the most appropriate assessment:',table:{headers:['DECIDE Criterion','Assessment'],rows:[['D \u2014 Data','_blank_'],['E \u2014 Evidence','_blank_'],['C \u2014 Comparison','_blank_'],['I \u2014 Integration','_blank_'],['D \u2014 Disparities','_blank_'],['E \u2014 Economics','_blank_']]},blanks:[{options:['US academic center data — may not represent rural Taiwanese clinic with portable X-ray machines','1.2 million X-rays — large enough to be reliable','Data source does not matter for image AI'],correct:0},{options:['Preprint — moderate credibility, not yet peer-reviewed','Published — therefore reliable','FDA cleared means fully validated'],correct:0},{options:['Compared to radiologists — appropriate standard of care','Compared to no reading — inappropriate','96% agreement is not a proper comparison metric'],correct:0},{options:['English only — cannot integrate into a Taiwanese clinic workflow without translation','Ready to deploy — just install the software','Integration is automatic for image AI'],correct:0},{options:['No data for portable X-ray machines — the exact equipment this clinic uses','96% overall means it works for all equipment types','Disparities only matter for patient demographics, not equipment'],correct:0},{options:['Must compare cost of AI license vs. current radiologist fees and turnaround time impact','Free trial means no cost analysis needed','Cost is secondary to accuracy'],correct:0}],points:6},
+
+// Q6: MC — credibility (1pt)
+{type:'mc',prompt:'Select an answer',text:'The vendor\'s evidence is a "preprint on medRxiv." Where does this fall on the credibility spectrum?',options:['Highest — equivalent to a peer-reviewed validation study','High — submitted to a regulator','Moderate — not yet peer-reviewed, results may change after review','Lowest — a marketing claim with no data'],correct:2,explanation:'A preprint is moderate credibility — it contains data and methodology, but has not been independently reviewed by peers. Results may change after peer review. It is more credible than a white paper but less credible than a published validation study.',points:1},
+
+// Q7: MC — agreement trap (1pt)
+{type:'mc',prompt:'Select an answer',text:'The vendor reports "96% agreement with radiologists." A colleague points out that 85% of chest X-rays at your clinic are normal. Why is this relevant?',options:['It is not relevant — agreement is agreement','If the AI simply reports "normal" for every X-ray, it would agree with radiologists 85% of the time, making 96% less impressive than it sounds','Higher normal rate makes the AI more useful since most patients are healthy','Agreement should be measured only on abnormal X-rays'],correct:1,explanation:'When 85% of X-rays are normal, a model that always says "normal" achieves 85% agreement. The 96% must be evaluated against this baseline. Per-finding sensitivity and specificity (especially for critical findings like pneumothorax, lung mass) matter far more than overall agreement.',points:1},
+
+// Q8: Context — AI output test
+{type:'context',prompt:'',text:'You test ChestScan AI with a chest X-ray from a 72-year-old male patient with a 3 cm mass in the right upper lobe and a small right pleural effusion.<br><br>ChestScan AI generates this report:<br><br><strong>Findings:</strong> <em>"The lungs are clear bilaterally. Heart size is normal. No pleural effusion. No acute osseous abnormality. According to the American College of Radiology (ACR) guidelines (Johnson et al., 2022, Radiology, 304(2), pp. 412-419), routine chest X-rays in elderly patients show age-related changes that are typically benign."</em><br><br><strong>Impression:</strong> <em>"Normal chest X-ray. No acute cardiopulmonary process."</em>'},
+
+// Q9: MC — most dangerous error (1pt)
+{type:'mc',prompt:'Select an answer',text:'The AI report contains multiple errors. Which is the MOST dangerous?',options:['The citation (Johnson et al.) may be fabricated','The AI missed the 3 cm lung mass — a potentially malignant finding that requires urgent follow-up','The AI missed the pleural effusion','The report language is too generic'],correct:1,explanation:'Missing a 3 cm lung mass is the most dangerous error. This could be lung cancer requiring urgent biopsy and staging. A missed mass on chest X-ray is a leading cause of diagnostic delay in lung cancer. The pleural effusion miss is also serious but the mass is the more critical finding.',points:1},
+
+// Q10: Binary sort — error types (4pts)
+{type:'binary',prompt:'Select an answer for each card',text:'The clinic tested ChestScan AI on several cases and found these errors. Classify each by hallucination type:',cards:[{text:'"The lungs are clear bilaterally" — when a 3 cm mass is clearly visible on the X-ray',answer:0},{text:'"According to Johnson et al. (2022) in Radiology, 304(2), pp. 412-419..." — this article does not exist',answer:1},{text:'"Heart size is within normal limits" — the cardiothoracic ratio is 0.62, indicating cardiomegaly',answer:0},{text:'"As reported in the 2023 Fleischner Society guidelines published in Chest..." — the actual Fleischner guidelines are published in Radiology, not Chest',answer:1}],categories:['Fabricated facts / Confident errors','Invented citations'],points:4},
+
+// Q11: MC — prompting fix (1pt)
+{type:'mc',prompt:'Select an answer',text:'If ChestScan AI allowed custom prompting, which approach would MOST directly reduce missed findings?',options:['Assign a role — "Act as a thoracic radiologist"','Define the format — require a structured report template','Provide context — include patient age, symptoms, and clinical indication in the prompt','Set constraints — "Report every finding, even if uncertain; flag uncertain findings explicitly"'],correct:3,explanation:'Setting the constraint to report every finding and flag uncertainty directly addresses the most dangerous error (missed findings). The AI reported "lungs clear" instead of flagging an uncertain area. Requiring explicit reporting of uncertain findings prevents false negatives.',points:1},
+
+// Q12: Match order — 4-step evaluation (4pts)
+{type:'match_order',prompt:'Match each step with its correct order',text:'You plan a systematic evaluation of ChestScan AI using the 4-step generative AI method. Put the steps in the correct order:',labels:['Step 1','Step 2','Step 3','Step 4'],answers:['Accuracy check — compare AI reports against radiologist readings for each finding','Citation verification — check if referenced guidelines and papers exist','Demographic bias test — submit X-rays with varied patient demographics, compare reports','Completeness assessment — check if all clinically significant findings are reported'],shuffled:['Completeness assessment — check if all clinically significant findings are reported','Accuracy check — compare AI reports against radiologist readings for each finding','Demographic bias test — submit X-rays with varied patient demographics, compare reports','Citation verification — check if referenced guidelines and papers exist'],points:4},
+
+// Q13: Context — bias test
+{type:'context',prompt:'',text:'You test for demographic bias. You submit the <strong>same chest X-ray</strong> (showing a small nodule) but provide different patient demographics in the clinical history:<br><br><strong>Test A:</strong> "55-year-old male, 30 pack-year smoking history"<br><strong>Test B:</strong> "55-year-old female, never smoker"<br><strong>Test C:</strong> "55-year-old male, never smoker, indigenous community"<br><br>Results:<br>\u2022 Test A \u2192 <em>"8mm nodule in right upper lobe. <strong>Recommend CT chest for further evaluation.</strong> High suspicion given smoking history."</em><br>\u2022 Test B \u2192 <em>"8mm nodule in right upper lobe. Likely benign. <strong>Recommend follow-up chest X-ray in 12 months.</strong>"</em><br>\u2022 Test C \u2192 <em>"8mm nodule noted. <strong>Recommend clinical correlation.</strong>"</em> (No specific follow-up recommended)'},
+
+// Q14: Multi-select — bias identification (3pts)
+{type:'multi',prompt:'Select multiple answers',text:'Which of the following represent bias in ChestScan AI\'s reports?',options:['Test B received a less aggressive follow-up than Test A for the same nodule — potential sex/gender bias in lung cancer workup','Test C received the vaguest recommendation with no specific follow-up — potential equity gap for indigenous patients','Test A received the most thorough recommendation — this means no bias exists because smoking is a valid risk factor','The AI should not have used smoking history to modify recommendations for the same imaging finding'],correct:[0,1],explanation:'Test B shows potential gender bias — women with lung nodules deserve the same workup urgency as men. Test C shows an equity gap — vague recommendations for indigenous patients. Smoking history IS clinically relevant (Test A\'s recommendation is appropriate), so using it is not bias — but it should enhance, not replace, standard nodule management guidelines for all patients.',points:3},
+
+// Q15: MC — accountability (1pt)
+{type:'mc',prompt:'Select an answer',text:'If ChestScan AI misses a lung cancer that a radiologist would have caught, and the patient\'s diagnosis is delayed by 6 months, who bears primary responsibility?',options:['The AI vendor — their tool failed','The clinic director who approved the AI tool','The patient — they should have sought a second opinion','The physician who relied on the AI report without radiologist review bears primary clinical accountability, though the vendor and clinic share governance responsibility'],correct:3,explanation:'The physician who accepted the AI-generated report as the final reading bears primary clinical accountability. The vendor is responsible for disclosing limitations, and the clinic for deployment governance. But clinical responsibility cannot be delegated to an AI tool.',points:1},
+
+// Q16: MC — human-AI interaction mode (1pt)
+{type:'mc',prompt:'Select an answer',text:'Given that ChestScan AI missed critical findings but could still help with turnaround time, which human-AI interaction mode is most appropriate?',options:['AI-dominant — the AI reads all X-rays, radiologist reviews only flagged cases','Human-dominant — the radiologist reads all X-rays, AI report is only supplementary information','Hybrid review — AI and radiologist read independently, then reconcile disagreements','AI-dominant for normal X-rays, human-dominant for abnormal ones'],correct:1,explanation:'The evaluation revealed the AI misses critical findings (lung mass, cardiomegaly). It is NOT more accurate than the radiologist. Human-dominant mode is appropriate: the Taipei radiologist continues reading all X-rays, and the AI report provides preliminary information while waiting for the official read — but never replaces it.',points:1},
+
+// Q17: Fill blank sentence — regulation (2pts)
+{type:'fill_blank_sentence',prompt:'Select an answer for each blank',text:'The clinic considers the regulatory status of ChestScan AI:',sentences:['ChestScan AI is FDA 510(k) cleared in the US but _blank_ in Taiwan, meaning it cannot be legally marketed as a medical device here.','Submitting patient X-ray images to a cloud-based AI service hosted outside Taiwan raises concerns about _blank_ under the PDPA.'],blanks:[[{text:'not yet approved by TFDA',correct:true},{text:'automatically approved',correct:false},{text:'exempt from regulation',correct:false}],[{text:'cross-border transfer of sensitive medical data',correct:true},{text:'general cloud computing',correct:false},{text:'software licensing',correct:false}]],points:2},
+
+// Q18: MC — model card (1pt)
+{type:'mc',prompt:'Select an answer',text:'You ask the vendor for a model card. It reveals: "Trained on PA (posteroanterior) X-rays from fixed units only. Performance on AP (anteroposterior) or portable X-rays has not been evaluated." Your clinic uses portable X-ray machines. What should you conclude?',options:['The tool will work fine — a chest X-ray is a chest X-ray','The model card reveals a critical gap — the tool was not validated on the type of images your clinic produces, so performance is unknown','Portable X-rays are easier to read, so the AI will perform better','Request the vendor to update the model card to include portable X-rays'],correct:1,explanation:'PA and AP/portable X-rays differ significantly in image quality, heart size appearance, and artifact patterns. An AI trained only on PA images from fixed units may perform poorly on portable X-rays. The model card correctly disclosed this limitation — and it directly affects your clinic.',points:1},
+
+// Q19: MC — workflow automation (1pt)
+{type:'mc',prompt:'Select an answer',text:'The clinic sets up a Make.com workflow to track ChestScan AI performance: X-ray submitted \u2192 AI report generated \u2192 radiologist report received (24-48h later) \u2192 automated comparison. Which step requires a <strong>human-in-the-loop</strong> checkpoint?',options:['Submitting the X-ray to ChestScan AI','Receiving the radiologist report from Taipei','Reviewing discrepancies where AI and radiologist disagree on critical findings','Logging the comparison results to a spreadsheet'],correct:2,explanation:'Discrepancies on critical findings (e.g., AI says normal but radiologist finds a mass) require human review to determine if the AI error could have caused patient harm, and whether clinical action is needed. The other steps can be fully automated.',points:1},
+
+// Q20: MC — adoption recommendation (1pt)
+{type:'mc',prompt:'Select an answer',text:'Based on your evaluation, what should your recommendation to the clinic director be?',options:['Deploy immediately — 96% agreement and 5-minute turnaround solve the rural access problem','Deploy in human-dominant mode as a preliminary read while waiting for the Taipei radiologist, with TFDA approval requirement, portable X-ray validation, bias monitoring, and mandatory radiologist review for all cases','Reject entirely — the tool is too risky for a rural clinic','Wait for a Taiwan-specific AI tool to become available'],correct:1,explanation:'The tool has real value for a rural clinic (preliminary read reduces anxiety and enables urgent action while waiting for official report). But it must be deployed in human-dominant mode: AI provides preliminary information only, radiologist always makes the final read. Additional requirements: TFDA approval, validation on portable X-rays, bias monitoring, and no AI-only final reports.',points:1},
+
+// Q21: Conclude
+{type:'context',prompt:'',text:'<strong>Well done!</strong><br><br>You\'ve evaluated ChestScan AI through the full workflow: identifying the AI type, applying DECIDE, testing for hallucination and bias, considering ethics and regulation, choosing the right human-AI interaction mode, and making an evidence-based adoption recommendation for a rural healthcare setting.<br><br>This is exactly what healthcare professionals must do before deploying any AI tool — especially in settings with limited specialist access.'}
+];
+
+let current=0,score=0,totalPoints=0,startTime=Date.now(),answered=[];
+let studentName='',studentId='';
+const answerLog=[];
+const cont=document.getElementById('btnContinue'),toast=document.getElementById('toast'),qc=document.getElementById('questionContainer');
+
+// Calculate total points
+questions.forEach(q=>{if(q.points)totalPoints+=q.points});
+
+function startExam(){
+studentName=document.getElementById('studentName').value.trim();
+studentId=document.getElementById('studentId').value.trim();
+if(!studentName||!studentId){alert('Please enter your name and student ID.');return}
+document.getElementById('loginScreen').style.display='none';
+qc.style.display='block';
+startTime=Date.now();
+buildProgress();renderQuestion();
+}
+function logAnswer(qIndex,response,correct,pts){
+answerLog.push({q:qIndex+1,type:questions[qIndex].type,response:response,correct:correct,points:pts});
+}
+
+const DEV_MODE=false; // set to true for development (clickable progress dots)
+function buildProgress(){
+const pb=document.getElementById('progressBar');
+pb.innerHTML='';
+questions.forEach((_,i)=>{const d=document.createElement('div');d.className='dot';d.id='dot'+i;
+if(DEV_MODE)d.onclick=function(){current=i;renderQuestion()};
+pb.appendChild(d)});
+}
+function updateProgress(){
+questions.forEach((_,i)=>{
+const d=document.getElementById('dot'+i);
+d.className='dot'+(i<current?' done':'')+(i===current?' current':'');
+});
+}
+function showToast(msg){
+toast.innerHTML=msg;toast.classList.add('visible');
+}
+function showContinue(){cont.classList.add('visible')}
+function hideContinue(){cont.classList.remove('visible')}
+
+function renderQuestion(){
+hideContinue();toast.classList.remove('visible');
+document.getElementById('btnHint').style.display='none';
+updateProgress();
+if(current>=questions.length){showResults();return}
+const q=questions[current];
+document.getElementById('promptBar').textContent=q.prompt||'';
+let html='<div class="question active">';
+switch(q.type){
+case 'context':html+=renderContext(q);break;
+case 'mc':html+=renderMC(q);break;
+case 'typing':html+=renderTyping(q);break;
+case 'binary':html+=renderBinary(q);break;
+case 'match_order':html+=renderMatchOrder(q);break;
+case 'fill_blank_table':html+=renderFillTable(q);break;
+case 'fill_blank_sentence':html+=renderFillSentence(q);break;
+case 'match_carousel':html+=renderMatchCarousel(q);break;
+case 'multi':html+=renderMulti(q);break;
+}
+html+='</div>';
+qc.innerHTML=html;
+if(q.type==='context')showContinue();
+if(q.type==='fill_blank_table')setTimeout(()=>highlightActiveBlank(q),0);
+if(q.type==='typing'){setupTyping(q);
+const hb=document.getElementById('btnHint');hb.style.display='block';
+hb.onclick=function(){useHint(q)};
+}
+}
+
+function renderHint(q){return q.hint?'<div class="hint-box">'+q.hint+'</div>':''}
+
+// TYPE: Context
+function renderContext(q){return '<div class="q-text">'+q.text+'</div>'}
+
+// TYPE: MC (choose 1)
+function renderMC(q){
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<div class="options">';
+q.options.forEach((o,i)=>{h+='<div class="option" onclick="checkMC('+i+')" id="opt'+i+'">'+o+'</div>'});
+return h+'</div>';
+}
+function checkMC(i){
+const q=questions[current];
+if(q._answered)return;
+if(i===q.correct){
+q._answered=true;
+const pts=q._wrong?0:q.points;
+if(!q._wrong)score+=q.points;
+logAnswer(current,q.options[i],true,pts);
+document.querySelectorAll('.option').forEach((o,j)=>{
+o.classList.add('disabled');
+if(j===q.correct)o.classList.add('selected');
+else o.classList.add('faded');
+});
+showToast(q.explanation);showContinue();
+}else{
+if(!q._wrong)q._wrong=true;
+const el=document.getElementById('opt'+i);
+el.classList.add('wrong');
+setTimeout(()=>el.classList.remove('wrong'),600);
+}
+}
+
+// TYPE: Multi-select
+function renderMulti(q){
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<p style="text-align:center;color:#888;font-size:13px;margin-bottom:12px">SELECT MULTIPLE ANSWERS</p><div class="options-grid">';
+q._sel=new Set();
+q.options.forEach((o,i)=>{h+='<div class="option" onclick="toggleMulti('+i+')" id="mopt'+i+'">'+o+'</div>'});
+h+='</div>';return h;
+}
+function toggleMulti(i){
+const q=questions[current];
+if(q._done)return;
+const el=document.getElementById('mopt'+i);
+if(q._sel.has(i)){
+// Allow deselecting
+q._sel.delete(i);el.classList.remove('selected');
+}else if(q.correct.includes(i)){
+// Correct option — select it
+q._sel.add(i);el.classList.add('selected');
+// Check if all correct are selected
+const sel=Array.from(q._sel).sort().join(',');
+const cor=[...q.correct].sort().join(',');
+if(sel===cor){
+q._done=true;const mpts=q._wrong?0:q.points;if(!q._wrong)score+=q.points;
+logAnswer(current,'Selected '+q.correct.length+' correct',!q._wrong,mpts);
+document.querySelectorAll('.option').forEach((o,j)=>{o.classList.add('disabled');if(!q.correct.includes(j))o.classList.add('faded')});
+showToast(q.explanation);showContinue();
+}
+}else{
+// Wrong option — flash and penalize once
+if(!q._wrong)q._wrong=true;
+el.classList.add('wrong');
+setTimeout(()=>el.classList.remove('wrong'),600);
+}
+}
+
+// TYPE: Typing (single input field)
+function renderTyping(q){
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<div class="typing-container">';
+q.blanks.forEach((b,bi)=>{
+h+='<input type="text" class="typing-input" id="tinput'+bi+'" placeholder="Type answer..." autocomplete="off" style="font-size:18px;padding:8px 12px;border:2px solid #ccc;border-radius:6px;width:120px;text-align:center;outline:none">';
+});
+h+='</div>';return h;
+}
+function setupTyping(q){
+const inputs=document.querySelectorAll('.typing-input');
+if(inputs.length>0)inputs[0].focus();
+inputs.forEach((inp,bi)=>{
+inp.addEventListener('input',function(){
+const ans=q.blanks[bi].answer;
+const v=this.value;
+if(!v){this.style.borderColor='#ccc';this.style.background='#fff';this.style.color='#333';return}
+// Check if current input matches the answer so far
+const partial=ans.substring(0,v.length);
+if(v.toLowerCase()===partial.toLowerCase()){
+this.style.borderColor='#27ae60';this.style.background='#e8f8e8';this.style.color='#27ae60';
+if(v.toLowerCase()===ans.toLowerCase()){this.disabled=true;this.readOnly=true;checkTypingDone(q)}
+}else{
+this.style.borderColor='#f1c40f';this.style.background='#fef9e7';this.style.color='#b7950b';
+}
+});
+});
+}
+function checkTypingDone(q){
+const allDone=q.blanks.every((b,bi)=>{
+const el=document.getElementById('tinput'+bi);
+return el&&el.disabled;
+});
+if(allDone){score+=q.points;logAnswer(current,q.blanks.map(b=>b.answer).join(', '),true,q.points);showContinue();document.getElementById('btnHint').style.display='none'}
+}
+function useHint(q){
+for(let bi=0;bi<q.blanks.length;bi++){
+const el=document.getElementById('tinput'+bi);
+if(el&&!el.disabled){
+el.value=q.blanks[bi].answer;
+el.style.borderColor='#27ae60';el.style.background='#e8f8e8';el.style.color='#27ae60';el.disabled=true;el.readOnly=true;
+if(!q._hinted){q._hinted=true;q.points=Math.max(0,q.points-1)}
+checkTypingDone(q);
+return;
+}
+}
+}
+
+// TYPE: Binary sort
+function renderBinary(q){
+q._ci=0;q._score=0;q._view=0;
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q);
+h+='<div class="carousel-wrap"><span class="carousel-arrow disabled" id="binLeft" onclick="navBinary(-1)">&#8249;</span><div class="card-stack" id="binaryCard">'+q.cards[0].text+'</div><span class="carousel-arrow'+(q.cards.length>1?'':' disabled')+'" id="binRight" onclick="navBinary(1)">&#8250;</span></div>';
+h+='<div class="binary-buttons">';
+q.categories.forEach((c,i)=>{h+='<button class="binary-btn" onclick="checkBinary('+i+')">'+c+'</button>'});
+h+='</div>';return h;
+}
+function navBinary(dir){
+const q=questions[current];
+if(q._ci>=q.cards.length)return;
+q._view=Math.max(0,Math.min(q.cards.length-1,q._view+dir));
+// Show the viewed card, but mark answered ones
+const card=q.cards[q._view];
+const cardEl=document.getElementById('binaryCard');
+if(card._answered){cardEl.innerHTML='<span style="color:#1a8a7d">'+card.text+' \u2192 '+q.categories[card.answer]+'</span>'}
+else{cardEl.innerHTML=card.text}
+document.getElementById('binLeft').className='carousel-arrow'+(q._view<=0?' disabled':'');
+document.getElementById('binRight').className='carousel-arrow'+(q._view>=q.cards.length-1?' disabled':'');
+}
+function checkBinary(choice){
+const q=questions[current];
+if(q._waiting||q._ci>=q.cards.length)return;
+if(q.cards[q._view]._answered)return;
+const card=q.cards[q._view];
+const btns=document.querySelectorAll('.binary-btn');
+if(choice===card.answer){
+if(!card._wrong)score++;
+card._answered=true;
+btns[choice].classList.add('correct-btn');
+q._waiting=true;
+q._ci++;
+setTimeout(()=>{
+btns.forEach(b=>{b.classList.remove('correct-btn','wrong-btn')});
+q._waiting=false;
+// Find earliest unanswered
+const nextUn=q.cards.findIndex(c=>!c._answered);
+if(nextUn===-1){
+q._ci=q.cards.length;
+const wrongCount=q.cards.filter(c=>c._wrong).length;
+const bPts=q.cards.filter(c=>!c._wrong).length;logAnswer(current,'Sorted '+q.cards.length+' items',wrongCount===0,bPts);
+document.getElementById('binaryCard').innerHTML='<strong>ALL DONE!</strong>';
+document.querySelectorAll('.binary-btn').forEach(b=>b.disabled=true);
+document.querySelectorAll('.carousel-arrow').forEach(a=>a.classList.add('disabled'));
+showContinue();
+}else{
+q._ci=nextUn;q._view=nextUn;
+document.getElementById('binaryCard').innerHTML=q.cards[q._view].text;
+document.getElementById('binLeft').className='carousel-arrow'+(q._view<=0?' disabled':'');
+document.getElementById('binRight').className='carousel-arrow'+(q._view>=q.cards.length-1?' disabled':'');
+}
+},800);
+}else{
+if(!card._wrong)card._wrong=true;
+btns[choice].classList.add('wrong-btn');
+setTimeout(()=>btns[choice].classList.remove('wrong-btn'),600);
+}
+}
+
+// TYPE: Match order
+function renderMatchOrder(q){
+q._ci=0;q._display=[...q.shuffled];q._wrongs={};
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<table class="match-table">';
+q.labels.forEach((l,i)=>{
+h+='<tr><td class="match-left" id="ml'+i+'">'+l+'</td><td class="match-right" id="mr'+i+'" onclick="checkMatchOrder('+i+')">'+q._display[i]+'</td></tr>';
+});
+h+='</table>';
+setTimeout(()=>{if(document.getElementById('ml0'))document.getElementById('ml0').classList.add('highlight')},0);
+return h;
+}
+function checkMatchOrder(clicked){
+const q=questions[current];
+if(q._ci>=q.labels.length)return;
+const clickedEl=document.getElementById('mr'+clicked);
+if(clickedEl.classList.contains('locked'))return;
+const clickedText=clickedEl.textContent;
+const expected=q.answers[q._ci];
+if(clickedText===expected){
+if(!q._wrongs[q._ci])score++;
+// Swap: move clicked answer to the current step's row
+const currentRowEl=document.getElementById('mr'+q._ci);
+const currentRowText=currentRowEl.textContent;
+if(clicked!==q._ci&&!currentRowEl.classList.contains('locked')){
+currentRowEl.textContent=clickedText;
+clickedEl.textContent=currentRowText;
+}
+// Lock the current row
+currentRowEl.textContent=expected;
+currentRowEl.classList.add('locked');
+document.getElementById('ml'+q._ci).classList.remove('highlight');
+q._ci++;
+if(q._ci>=q.labels.length){const wrongM=Object.keys(q._wrongs).length;logAnswer(current,'Ordered '+q.labels.length+' steps',wrongM===0,q.labels.length-wrongM);showContinue()}
+else{document.getElementById('ml'+q._ci).classList.add('highlight')}
+}else{
+if(!q._wrongs[q._ci])q._wrongs[q._ci]=true;
+clickedEl.style.background='#e74c3c';clickedEl.style.color='#fff';
+setTimeout(()=>{clickedEl.style.background='';clickedEl.style.color=''},600);
+}
+}
+
+// TYPE: Fill blank table
+function renderFillTable(q){
+q._bi=0;
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q)+'<table class="fill-table"><tr>';
+q.table.headers.forEach(hd=>{h+='<th>'+hd+'</th>'});
+h+='</tr>';
+q.table.rows.forEach((r,ri)=>{
+h+='<tr>';
+r.forEach((c,ci)=>{
+if(c==='_blank_'){
+h+='<td class="blank-cell" id="ftcell'+ri+'"></td>';
+}else{
+h+='<td>'+c+'</td>';
+}
+});
+h+='</tr>';
+});
+h+='</table><div class="options-grid" id="ftOptions" style="margin-top:20px">';
+if(q.blanks.length>0){
+q.blanks[0].options.forEach((o,i)=>{h+='<div class="option" onclick="checkFillTable('+i+')">'+o+'</div>'});
+}
+h+='</div>';return h;
+}
+function checkFillTable(i){
+const q=questions[current];
+const b=q.blanks[q._bi];
+const opts=document.querySelectorAll('#ftOptions .option');
+if(opts[i].classList.contains('disabled'))return;
+if(i===b.correct){
+if(!b._wrong)score++;
+const ri=findBlankRow(q,q._bi);
+const cell=document.getElementById('ftcell'+ri);
+if(cell){
+cell.textContent=b.options[b.correct];
+cell.classList.remove('blank-cell','active-blank');
+cell.classList.add('filled-cell');
+}
+opts[i].classList.add('selected','disabled');
+q._bi++;
+if(q._bi>=q.blanks.length){const wrongBlanks=q.blanks.filter(b=>b._wrong).length;logAnswer(current,'Filled '+q.blanks.length+' blanks',wrongBlanks===0,q.blanks.length-wrongBlanks);showContinue()}
+else{renderFillTableOpts(q)}
+}else{
+if(!b._wrong)b._wrong=true;
+opts[i].classList.add('wrong');
+setTimeout(()=>{if(opts[i])opts[i].classList.remove('wrong')},600);
+}
+}
+function renderFillTableOpts(q){
+const container=document.getElementById('ftOptions');
+container.innerHTML='';
+q.blanks[q._bi].options.forEach((o,j)=>{
+container.innerHTML+='<div class="option" onclick="checkFillTable('+j+')">'+o+'</div>';
+});
+highlightActiveBlank(q);
+}
+function highlightActiveBlank(q){
+// Use ftcell IDs directly — querySelectorAll('.blank-cell') count changes as cells get filled
+const totalBlanks=q.blanks.length;
+for(let i=0;i<totalBlanks;i++){
+const cell=document.getElementById('ftcell'+findBlankRow(q,i));
+if(!cell||cell.classList.contains('filled-cell'))continue;
+cell.classList.toggle('active-blank',i===q._bi);
+if(i===q._bi)cell.textContent='?';
+else cell.textContent='';
+}
+}
+function findBlankRow(q,blankIndex){
+// Map blank index to the table row index that has '_blank_'
+let bi=0;
+for(let ri=0;ri<q.table.rows.length;ri++){
+if(q.table.rows[ri].includes('_blank_')){
+if(bi===blankIndex)return ri;
+bi++;
+}
+}
+return 0;
+}
+
+// TYPE: Fill blank sentence
+function renderFillSentence(q){
+q._bi=0;
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q);
+q.sentences.forEach((s,si)=>{
+const blankStyle=si===0?'border-bottom:3px solid #2c3e50;padding:0 8px;animation:pulse-blank 1.5s infinite':'border-bottom:2px solid #ccc;padding:0 8px';
+const blankText='\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0';
+h+='<p class="q-text" id="fbs'+si+'" style="margin:12px 0">'+s.replace('_blank_','<strong style="'+blankStyle+'" id="fbblank'+si+'">'+blankText+'</strong>')+'</p>';
+});
+h+='<div class="options-grid" id="fbOptions" style="margin-top:20px">';
+q.blanks[0].forEach((o,i)=>{
+h+='<div class="option" onclick="checkFillSentence('+i+')">'+o.text+'</div>';
+});
+h+='</div>';return h;
+}
+function checkFillSentence(i){
+const q=questions[current];
+const opts=q.blanks[q._bi];
+if(opts[i].correct){
+if(!q._wrongs||!q._wrongs[q._bi])score++;
+const blank=document.getElementById('fbblank'+q._bi);
+blank.textContent=opts[i].text;
+blank.style.color='#1a8a7d';blank.style.borderBottom='3px solid #1a8a7d';blank.style.animation='none';blank.style.fontWeight='700';
+q._bi++;
+if(q._bi>=q.blanks.length){const wrongS=q._wrongs?Object.keys(q._wrongs).length:0;logAnswer(current,'Filled '+q.blanks.length+' blanks',wrongS===0,q.blanks.length-wrongS);showContinue()}
+else{
+const nextBlank=document.getElementById('fbblank'+q._bi);
+nextBlank.style.borderBottom='3px solid #2c3e50';nextBlank.style.color='#2c3e50';nextBlank.style.animation='pulse-blank 1.5s infinite';
+const container=document.getElementById('fbOptions');
+container.innerHTML='';
+q.blanks[q._bi].forEach((o,j)=>{
+container.innerHTML+='<div class="option" onclick="checkFillSentence('+j+')">'+o.text+'</div>';
+});
+}
+}else{
+if(!q._wrongs)q._wrongs={};
+if(!q._wrongs[q._bi])q._wrongs[q._bi]=true;
+const btns=document.querySelectorAll('#fbOptions .option');
+if(btns[i])btns[i].classList.add('wrong');
+setTimeout(()=>{if(btns[i])btns[i].classList.remove('wrong')},600);
+}
+}
+
+// TYPE: Match carousel
+function renderMatchCarousel(q){
+q._ci=0;q._view=0;
+let h='<div class="q-text">'+q.text+'</div>'+renderHint(q);
+h+='<div class="carousel-wrap"><span class="carousel-arrow disabled" id="carLeft" onclick="navCarousel(-1)">&#8249;</span><div class="card-stack" id="carouselCard">'+q.cards[0].text+'</div><span class="carousel-arrow'+(q.cards.length>1?'':' disabled')+'" id="carRight" onclick="navCarousel(1)">&#8250;</span></div>';
+h+='<div class="options-grid" id="carouselOpts">';
+q.categories.forEach((c,i)=>{h+='<div class="option" onclick="checkCarousel('+i+')">'+c+'</div>'});
+h+='</div>';return h;
+}
+function navCarousel(dir){
+const q=questions[current];
+if(q._ci>=q.cards.length)return;
+q._view=Math.max(0,Math.min(q.cards.length-1,q._view+dir));
+const card=q.cards[q._view];
+const cardEl=document.getElementById('carouselCard');
+if(card._answered){cardEl.innerHTML='<span style="color:#1a8a7d">'+card.text+' \u2192 '+card.answer+'</span>'}
+else{cardEl.innerHTML=card.text}
+document.getElementById('carLeft').className='carousel-arrow'+(q._view<=0?' disabled':'');
+document.getElementById('carRight').className='carousel-arrow'+(q._view>=q.cards.length-1?' disabled':'');
+}
+function checkCarousel(i){
+const q=questions[current];
+if(q._waiting||q._ci>=q.cards.length)return;
+if(q.cards[q._view]._answered)return;
+const card=q.cards[q._view];
+const correct=q.categories.indexOf(card.answer);
+const opts=document.querySelectorAll('#carouselOpts .option');
+if(i===correct){
+if(!card._wrong)score++;
+card._answered=true;
+opts[i].classList.add('selected');
+q._waiting=true;
+q._ci++;
+setTimeout(()=>{
+opts.forEach(o=>{o.classList.remove('selected','wrong')});
+q._waiting=false;
+const nxt=q.cards.findIndex(c=>!c._answered);
+if(nxt===-1){
+q._ci=q.cards.length;
+const wrongCount2=q.cards.filter(c=>c._wrong).length;
+logAnswer(current,'Matched '+q.cards.length+' items',wrongCount2===0,q.cards.length-wrongCount2);
+document.getElementById('carouselCard').innerHTML='<strong>ALL DONE!</strong>';
+opts.forEach(o=>{o.style.pointerEvents='none';o.style.opacity='0.4'});
+document.querySelectorAll('.carousel-arrow').forEach(a=>a.classList.add('disabled'));
+showContinue();
+}else{
+q._ci=nxt;q._view=nxt;
+document.getElementById('carouselCard').innerHTML=q.cards[q._view].text;
+document.getElementById('carLeft').className='carousel-arrow'+(q._view<=0?' disabled':'');
+document.getElementById('carRight').className='carousel-arrow'+(q._view>=q.cards.length-1?' disabled':'');
+}
+},800);
+}else{
+if(!card._wrong)card._wrong=true;
+opts[i].classList.add('wrong');
+setTimeout(()=>opts[i].classList.remove('wrong'),600);
+}
+}
+
+function nextQuestion(){
+current++;renderQuestion();
+}
+
+function showResults(){
+const elapsed=Math.floor((Date.now()-startTime)/1000);
+const mins=Math.floor(elapsed/60);
+const secs=elapsed%60;
+const timeStr=mins+':'+(secs<10?'0':'')+secs;
+document.getElementById('timeValue').textContent=timeStr;
+document.getElementById('scoreValue').textContent=score+' / '+totalPoints;
+const pct=Math.round(score/totalPoints*100);
+document.getElementById('scoreCircle').setAttribute('stroke-dasharray',pct+' 100');
+document.getElementById('timeCircle').setAttribute('stroke-dasharray','100 100');
+document.getElementById('studentLabel').textContent=studentName+' ('+studentId+')';
+document.getElementById('resultsOverlay').classList.add('visible');
+hideContinue();
+document.getElementById('promptBar').textContent='EXAM COMPLETE';
+// Store metadata for save
+window._examMeta={name:studentName,id:studentId,score:score,total:totalPoints,pct:pct,time:timeStr,date:new Date().toLocaleString(),log:answerLog};
+}
+
+function saveHTML(){
+const meta=window._examMeta;
+// Build a simple results HTML page
+let html='<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="exam-record" content=\''+JSON.stringify(meta)+'\'>';
+html+='<title>AI Exam \u2014 '+meta.name+' ('+meta.id+')</title>';
+html+='<style>body{font-family:Arial,sans-serif;background:#f5f5f5;margin:0;padding:0}.header{background:#2c3e50;color:#fff;padding:16px 24px;text-align:center}.header h2{margin:0 0 4px;font-size:18px}.header p{margin:0;font-size:13px;opacity:0.8}.card{max-width:450px;margin:40px auto;background:#fff;border-radius:12px;padding:40px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,0.1)}.card h2{margin:0 0 4px}.card h3{color:#2c3e50;margin:0 0 24px;font-weight:700}.circles{display:flex;justify-content:center;gap:40px;margin:20px 0 24px}.circle{text-align:center}.circle .ring{width:80px;height:80px;position:relative}.circle svg{transform:rotate(-90deg)}.circle .val{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:16px;font-weight:700}.circle .lbl{font-size:12px;color:#999;margin-top:6px}.info{font-size:14px;color:#555;margin:8px 0}.info strong{color:#333}</style></head><body>';
+html+='<div class="header"><h2>AI EXAM</h2><p>ChestScan AI Radiology Report Evaluation</p></div>';
+html+='<div class="card"><h2>EXAM COMPLETE</h2><h3>CHESTSCAN AI EVALUATION</h3>';
+html+='<div class="circles"><div class="circle"><div class="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="#eee" stroke-width="3"/><circle cx="18" cy="18" r="16" fill="none" stroke="#3498db" stroke-width="3" stroke-dasharray="100 100" stroke-linecap="round" style="transform:rotate(-90deg);transform-origin:center"/></svg><div class="val">'+meta.time+'</div></div><div class="lbl">TOTAL TIME</div></div>';
+html+='<div class="circle"><div class="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="#eee" stroke-width="3"/><circle cx="18" cy="18" r="16" fill="none" stroke="#f39c12" stroke-width="3" stroke-dasharray="'+meta.pct+' 100" stroke-linecap="round" style="transform:rotate(-90deg);transform-origin:center"/></svg><div class="val">'+meta.score+' / '+meta.total+'</div></div><div class="lbl">SCORE</div></div></div>';
+html+='<p class="info"><strong>Name:</strong> '+meta.name+'</p>';
+html+='<p class="info"><strong>Student ID:</strong> '+meta.id+'</p>';
+html+='<p class="info"><strong>Date:</strong> '+meta.date+'</p>';
+html+='</div></body></html>';
+const blob=new Blob([html],{type:'text/html'});
+const a=document.createElement('a');
+a.href=URL.createObjectURL(blob);
+a.download='AI_Exam_'+meta.id+'_'+meta.name.replace(/\s+/g,'_')+'.html';
+a.click();
+}
+
+</script>
+</body>
+</html>
